@@ -1,0 +1,53 @@
+END-USER LICENSE AGREEMENT FOR 
+INTERNATIONAL INTELLIGENCE I-SYNERGY SOFTWARE
+
+IMPORTANT-READ CAREFULLY: 
+This International Intelligence End-User License Agreement ("EULA") is a legal agreement between you (either an individual or a single entity) and International Intelligence for the I-SYNERGY SOFTWARE identified above, which includes computer software and may include associated media, printed materials, and "online" or electronic documentation ("I-SYNERGY SOFTWARE" or "SOFTWARE"). 
+By installing, copying, or otherwise using the I-SYNERGY SOFTWARE, you agree to be bound by the terms of this EULA. 
+If you do not agree to the terms of this EULA, do not install or use the I-SYNERGY SOFTWARE; you may, however, return it to your place of purchase for a full refund.
+
+
+I-SYNERGY SOFTWARE LICENSE
+
+The I-SYNERGY SOFTWARE is protected by copyright laws and international copyright treaties, as well as other intellectual property laws and treaties. The I-SYNERGY SOFTWARE is licensed, not sold.
+
+1.	GRANT OF LICENSE. This EULA grants you the following rights:
+-	Software. You may install and use one copy of the I-SYNERGY SOFTWARE, or any prior version, on a single computer.
+-	Storage/Network Use. You may also store or install a copy of the I-SYNERGY SOFTWARE on a storage device, such as a network server, used only to install or run the I-SYNERGY SOFTWARE on your other computers over an internal network; however, you must acquire and dedicate a license for each separate computer on which the I-SYNERGY SOFTWARE is installed or run from the storage device. A license for the I-SYNERGY SOFTWARE may not be shared or used concurrently on different computers.
+-	License Pack. If you have acquired this EULA in a International Intelligence License Pack, you may make the number of additional copies of the computer software portion of the I-SYNERGY SOFTWARE authorized on the printed copy of this EULA, and you may use each copy in the manner specified above.
+
+2.	DESCRIPTION OF OTHER RIGHTS AND LIMITATIONS. 
+-	Limitations on Reverse Engineering, Decompilation, and Disassembly. You may not reverse engineer, decompile, or disassemble the I-SYNERGY SOFTWARE, except and only to the extent that such activity is expressly permitted by applicable law notwithstanding this limitation.
+-	Separation of Components. The I-SYNERGY SOFTWARE is licensed as a single product. Its component parts may not be separated for use on more than one computer.
+-	Rental. You may not rent, lease, or lend the I-SYNERGY SOFTWARE. 
+-	Academic Edition Software. If the I-SYNERGY SOFTWARE is labeled "Academic Edition" or "AE," then you may only use it in qualified educational settings.  For a information on which educational settings qualify, please contact the International Intelligence subsidiary serving your country, or write: International Intelligence Sales; Rozebottelstraat 23, NL-5925GD in Venlo, The Netherlands.
+-	Not For Resale Software. If the I-SYNERGY SOFTWARE is labeled "Not For Resale" or "NFR," then, notwithstanding other sections of this EULA, you may not resell, or otherwise transfer for value, the I-SYNERGY SOFTWARE.
+-	Software Transfer. You may permanently transfer all of your rights under this EULA, provided you retain no copies, you transfer all of the I-SYNERGY SOFTWARE (including all component parts, the media and printed materials, any upgrades, this EULA, and, if applicable, the Certificate of Authenticity), and the recipient agrees to the terms of this EULA. If the I-SYNERGY SOFTWARE is an upgrade, any transfer must include all prior versions of the I-SYNERGY SOFTWARE.
+-	Termination. Without prejudice to any other rights, International Intelligence may terminate this EULA if you fail to comply with the terms and conditions of this EULA. In such event, you must destroy all copies of the I-SYNERGY SOFTWARE and all of its component parts.
+-	Support Services.  International Intelligence may provide you with support services related to the I-SYNERGY SOFTWARE ("Support Services").  Use of Support Services is governed by the International Intelligence policies and programs described in the user manual, in "online" documentation, or other International Intelligence-provided materials.  Any supplemental software code provided to you as part of the Support Services shall be considered part of the I-SYNERGY SOFTWARE, subject to the terms and conditions of this EULA.  With respect to technical information you provide to International Intelligence as part of the Support Services, International Intelligence may use such information for its business purposes, including for product support and development.  International Intelligence will not utilize such technical information in a form that personally identifies you.
+
+3.	UPGRADES. 
+If the I-SYNERGY SOFTWARE is labeled as an upgrade , you must be properly licensed to use a product identified by International Intelligence as being eligible for the upgrade in order to use the I-SYNERGY SOFTWARE. If the I-SYNERGY SOFTWARE is an upgrade from another product, whether from International Intelligence or another supplier, you may use or transfer the I-SYNERGY SOFTWARE only in conjunction with that upgraded product, unless you destroy the upgraded product. If the I-SYNERGY SOFTWARE is an upgrade of a International Intelligence product, you now may use that upgraded product only in accordance with this EULA. If the I-SYNERGY SOFTWARE is an upgrade of a component of a package of software programs that you licensed as a single product, the I-SYNERGY SOFTWARE may be used and transferred only as part of that single product package and may not be separated for use on more than one computer.
+
+4. 	COPYRIGHT. 
+All title and copyrights in and to the I-SYNERGY SOFTWARE (including but not limited to any images, photographs, animations, video, audio, music, text, and "applets" incorporated into the I-SYNERGY SOFTWARE), the accompanying printed materials, and any copies of the I-SYNERGY SOFTWARE are owned by International Intelligence or its suppliers. The I-SYNERGY SOFTWARE is protected by copyright laws and international treaty provisions. Therefore, you must treat the I-SYNERGY SOFTWARE like any other copyrighted material except that you may either (a) make one copy of the I-SYNERGY SOFTWARE solely for backup or archival purposes or (b) install the I-SYNERGY SOFTWARE on a single computer provided you keep the original solely for backup or archival purposes. You may not copy the printed materials accompanying the I-SYNERGY SOFTWARE.
+
+5.	DUAL-MEDIA SOFTWARE. 
+You may receive the I-SYNERGY SOFTWARE in more than one medium. Regardless of the type or size of medium you receive, you may use only one medium that is appropriate for your single computer. You may not use or install the other medium on another computer. You may not loan, rent, lease, or otherwise transfer the other medium to another user, except as part of the permanent transfer (as provided above) of the I-SYNERGY SOFTWARE.
+
+MISCELLANEOUS
+
+If you acquired this product inside The Netherlands, this EULA is governed by Dutch laws. 
+
+If this product was acquired outside The Netherlands, then local law may apply.
+Should you have any questions concerning this EULA, or if you desire to contact International Intelligence for any reason, please contact the International Intelligence subsidiary serving your country, or write: International Intelligence Sales; Rozebottelstraat 23, NL-5925GD in Venlo, The Netherlands.
+
+LIMITED WARRANTY
+
+LIMITED WARRANTY. International Intelligence warrants that (a) the I-SYNERGY SOFTWARE will perform substantially in accordance with the accompanying written materials for a period of ninety (90) days from the date of receipt. Some jurisdictions do not allow limitations on duration of an implied warranty, so the above limitation may not apply to you. To the extent allowed by applicable law, implied warranties on the I-SYNERGY SOFTWARE, if any, are limited to ninety (90) days.
+
+CUSTOMER REMEDIES. International Intelligence's and its suppliers' entire liability and your exclusive remedy shall be, at International Intelligence's option, either (a) return of the price paid, or (b) repair or replacement of the I-SYNERGY SOFTWARE that does not meet International Intelligence's Limited Warranty and which is returned to International Intelligence with a copy of your receipt. This Limited Warranty is void if failure of the I-SYNERGY SOFTWARE has resulted from accident, abuse, or misapplication. Any replacement I-SYNERGY SOFTWARE will be warranted for the remainder of the original warranty period or thirty (30) days, whichever is longer. Outside The Netherlands, neither these remedies nor any product support services offered by International Intelligence are available without proof of purchase from an authorized international source.
+
+NO OTHER WARRANTIES. To the maximum extent permitted by applicable law, International Intelligence and its suppliers disclaim all other warranties and conditions, either express or implied, including, but not limited to, implied warranties of merchantability, fitness for a particular purpose, title and non-infringement, with regard to the I-SYNERGY SOFTWARE. This limited warranty gives you specific legal rights. You may have others, which vary from jurisdiction to jurisdiction.
+
+NO LIABILITY FOR CONSEQUENTIAL DAMAGES. To the maximum extent permitted by applicable law, in no event shall International Intelligence or its suppliers be liable for any special, incidental, indirect, or consequential damages whatsoever (including, without limitation, damages for loss of business profits, business interruption, loss of business information, or any other pecuniary loss) arising out of the use of or inability to use the I-SYNERGY SOFTWARE, even if International Intelligence has been advised of the possibility of such damages. In any case, International Intelligence's entire liability under any provision of this EULA shall be limited to the greater of the amount actually paid by you for the I-SYNERGY SOFTWARE. Because some jurisdictions do not allow the exclusion or limitation of liability for consequential or incidental damages, the above limitation may not apply to you.

@@ -1,0 +1,115 @@
+{
+  "enabledPlugins": {
+    "frontend-design@claude-plugins-official": true,
+    "ui-ux-pro-max@ui-ux-pro-max-skill": true,
+    "feature-dev@claude-plugins-official": true,
+    "sentry@claude-plugins-official": true,
+    "stripe@claude-plugins-official": true,
+    "ralph-loop@claude-plugins-official": true,
+    "maui-skills@maui-skills": true
+  },
+  "plansDirectory": "./.ai/plans",
+  "env": {
+    "MSBUILDDISABLENODEREUSE": "1",
+    "DOTNET_CLI_USE_MSBUILD_SERVER": "0",
+    "UseSharedCompilation": "false"
+  },
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python .ai/scripts/sync-skills.py",
+            "statusMessage": "Ensuring skill/agent junctions exist..."
+          }
+        ]
+      },
+      {
+        "matcher": "startup|resume|clear|compact",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash .ai/scripts/hooks/py.sh .ai/scripts/hooks/session_start.py",
+            "statusMessage": "Syncing links and loading session context from .ai/session-context.md..."
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Write|Edit",
+        "hooks": [
+          {
+            "type": "command",
+            "if": "Write(.ai/skills/**/*)|Edit(.ai/skills/**/*)",
+            "command": "python .ai/scripts/sync-skills.py",
+            "statusMessage": "Syncing skills to Claude Code, GitHub Copilot, and Reasonix..."
+          }
+        ]
+      },
+      {
+        "matcher": "Write|Edit",
+        "hooks": [
+          {
+            "type": "command",
+            "if": "Write(.ai/skills/**/*)|Edit(.ai/skills/**/*)|Write(.ai/agents/**/*)|Edit(.ai/agents/**/*)|Write(.ai/instructions/**/*)|Edit(.ai/instructions/**/*)",
+            "command": "bash .ai/scripts/hooks/py.sh .ai/scripts/hooks/post_edit_sync.py",
+            "statusMessage": "Syncing skills, agents and instructions..."
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "if ls *.sln *.slnx 2>/dev/null | grep -q . && test -n \"$(git status --porcelain -- src tests 2>/dev/null)\"; then m=obj/.last-build; if test ! -f $m || test -n \"$(find src tests -type f -newer $m -print -quit 2>/dev/null)\"; then mkdir -p obj && MSBUILDDISABLENODEREUSE=1 dotnet build --nologo --verbosity minimal -nodeReuse:false && touch $m; fi; fi",
+            "statusMessage": "Building solution (end of task)..."
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash .ai/scripts/hooks/py.sh .ai/scripts/hooks/stop_build.py",
+            "statusMessage": "Building solution if needed..."
+          }
+        ]
+      }
+    ]
+  },
+  "permissions": {
+    "allow": [
+      "Bash",
+      "Edit",
+      "Write",
+      "Read",
+      "WebFetch",
+      "WebSearch"
+    ],
+    "deny": [
+      "Bash(rm -rf:*)"
+    ],
+    "additionalDirectories": [
+      "./.claude",
+      "./.ai",
+      "./.ai/analysis",
+      "./.ai/checklists",
+      "./.ai/completed",
+      "./.ai/patterns",
+      "./.ai/plans",
+      "./.ai/progress",
+      "./.ai/project",
+      "./.ai/reference",
+      "./.ai/agents",
+      "./.ai/skills",
+      "./.reasonix",
+      "./.ai/scripts",
+      "./.ai/tests",
+      "./.ai/tmp"
+    ]
+  }
+}
