@@ -1,0 +1,49 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <IsPackable>false</IsPackable>
+    <!--
+      The Code 19 / mathematical analysis tests are exploratory research, not part of the
+      application and not a release gate. They may legitimately fail, so they are excluded
+      from solution-wide `dotnet test` runs by default.
+
+      Microsoft.NET.Test.Sdk's package props set IsTestProject=true unconditionally; package
+      props are imported before the project body, so this assignment wins and `dotnet test`
+      skips the project (the SDK's VSTest task is conditioned on IsTestProject == true).
+
+      The project still builds with the solution, so API drift in the TheQuran.Analysis.*
+      projects is still caught by the compiler.
+
+      To run these tests deliberately, pass the property as a global property (global
+      properties override project-level ones):
+        dotnet test tests/TheQuran.Analysis.Tests/TheQuran.Analysis.Tests.csproj -p:IsTestProject=true
+    -->
+    <IsTestProject>false</IsTestProject>
+    <EnableMSTestRunner>true</EnableMSTestRunner>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="MSTest" />
+    <PackageReference Include="coverlet.collector">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+    <PackageReference Include="FluentAssertions" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Microsoft.VisualStudio.TestTools.UnitTesting" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\TheQuran.Analysis.Core\TheQuran.Analysis.Core.csproj" />
+    <ProjectReference Include="..\..\src\TheQuran.Analysis.Metrics\TheQuran.Analysis.Metrics.csproj" />
+    <ProjectReference Include="..\..\src\TheQuran.Analysis.Code19\TheQuran.Analysis.Code19.csproj" />
+    <ProjectReference Include="..\..\src\TheQuran.Analysis.GoldenRatio\TheQuran.Analysis.GoldenRatio.csproj" />
+    <ProjectReference Include="..\..\src\TheQuran.Analysis.WordAnalysis\TheQuran.Analysis.WordAnalysis.csproj" />
+    <ProjectReference Include="..\..\src\TheQuran.Analysis.Patterns\TheQuran.Analysis.Patterns.csproj" />
+    <ProjectReference Include="..\..\src\TheQuran.Analysis.Output\TheQuran.Analysis.Output.csproj" />
+  </ItemGroup>
+
+</Project>

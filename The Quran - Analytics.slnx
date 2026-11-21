@@ -1,0 +1,28 @@
+﻿<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/TheQuran.Analysis.Code19/TheQuran.Analysis.Code19.csproj" />
+    <Project Path="src/TheQuran.Analysis.Core/TheQuran.Analysis.Core.csproj" />
+    <Project Path="src/TheQuran.Analysis.Diagnostics/TheQuran.Analysis.Diagnostics.csproj" />
+    <Project Path="src/TheQuran.Analysis.GoldenRatio/TheQuran.Analysis.GoldenRatio.csproj" />
+    <Project Path="src/TheQuran.Analysis.Metrics/TheQuran.Analysis.Metrics.csproj" />
+    <Project Path="src/TheQuran.Analysis.Output/TheQuran.Analysis.Output.csproj" />
+    <Project Path="src/TheQuran.Analysis.Patterns/TheQuran.Analysis.Patterns.csproj" />
+    <Project Path="src/TheQuran.Analysis.Report/TheQuran.Analysis.Report.csproj" />
+    <Project Path="src/TheQuran.Analysis.Runner/TheQuran.Analysis.Runner.csproj" />
+    <Project Path="src/TheQuran.Analysis.WordAnalysis/TheQuran.Analysis.WordAnalysis.csproj" />
+  </Folder>
+  <Folder Name="/Tests/">
+    <Project Path="tests/TheQuran.Analysis.Tests/TheQuran.Analysis.Tests.csproj" />
+  </Folder>
+  <Folder Name="/Solution Items/">
+    <File Path=".editorconfig" />
+    <File Path=".gitattributes" />
+    <File Path=".gitignore" />
+    <File Path="Directory.Build.props" />
+    <File Path="Directory.Packages.props" />
+    <File Path="global.json" />
+    <File Path="LICENSE" />
+    <File Path="nuget.config" />
+    <File Path="README.md" />
+  </Folder>
+</Solution>

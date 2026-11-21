@@ -183,7 +183,7 @@ publish/
 *.azurePubxml
 # Note: Comment the next line if you want to checkin your web deploy settings,
 # but database connection strings (with potential passwords) will be unencrypted
-*.pubxml
+# *.pubxml
 *.publishproj
 
 # Microsoft Azure Web App publish settings. Comment the next line if you want to
@@ -360,3 +360,61 @@ MigrationBackup/
 
 # Fody - auto-generated XML schema
 FodyWeavers.xsd
+
+build-log.txt
+
+# Claude Code generated files
+nul
+
+build-output.txt
+
+# Playwright browser profile cache (runtime data, not source)
+.ai/playwright-profile/
+
+# Claude Code temp working files (temporary, never commit)
+.ai/tmp/
+
+# Claude Code agent worktrees (temporary, never commit)
+.claude/worktrees/
+
+# Local secrets (vault state, tokens — never commit)
+.secrets/
+
+
+# Python bytecode
+__pycache__/
+*.py[cod]
+*.pyo
+
+# Pytest
+.pytest_cache/
+
+# VS Code local overrides
+.vscode/*.log
+
+.DS_Store
+
+# DeepSeek session swap backup (crash recovery)
+CLAUDE.md.deepseek-backup
+
+# Platform skill/agent junctions (recreated by sync-skills.py)
+.claude/skills/
+.claude/agents/
+.github/skills/
+.github/agents/
+.reasonix/skills/
+.reasonix/agents/
+.pi/skills/
+.pi/agents/
+.pi/chains/
+
+# AI Workspace Manager: resolver cache and platform junctions
+.github/instructions/
+.github/prompts/
+.claude/commands/
+.claude/instructions/
+
+# AI Workspace Manager: resolver cache and platform links
+.claude/rules/*.instructions.md
+.agents/skills/
+.github/hooks/

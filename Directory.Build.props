@@ -1,0 +1,23 @@
+<Project>
+  <PropertyGroup>
+    <LangVersion>14.0</LangVersion>
+    <NeutralLanguage>en-US</NeutralLanguage>
+    <DefaultLanguage>en-US</DefaultLanguage>
+    <Authors>Ismail Hassani</Authors>
+    <Company>International Intelligence</Company>
+    <Product>The Quran</Product>
+    <Copyright>© 2008-2026 International Intelligence. All rights reserved.</Copyright>
+    <RepositoryType>git</RepositoryType>
+    <RepositoryUrl>https://intelligence-online@dev.azure.com/intelligence-online/The%20Quran/_git/The%20Quran</RepositoryUrl>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <AssemblyVersion>2026.11116.10000.0</AssemblyVersion>
+    <FileVersion>2026.11116.10000.0</FileVersion>
+    <Version>2026.11116.10000</Version>
+    <NoWarn>1701;1702;CS1591;CS8002;NETSDK1023;1705;CS0809;1591;2008;UXAML0002;S1135;CA2254;</NoWarn>
+    <IsPackable>false</IsPackable>
+    <GeneratePackageOnBuild>false</GeneratePackageOnBuild>
+    <AccelerateBuildsInVisualStudio>true</AccelerateBuildsInVisualStudio>
+  </PropertyGroup>
+
+</Project>

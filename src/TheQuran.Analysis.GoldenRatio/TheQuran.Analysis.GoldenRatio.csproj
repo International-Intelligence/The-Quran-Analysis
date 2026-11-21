@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\TheQuran.Analysis.Core\TheQuran.Analysis.Core.csproj" />
+    <ProjectReference Include="..\TheQuran.Analysis.Metrics\TheQuran.Analysis.Metrics.csproj" />
+  </ItemGroup>
+
+</Project>

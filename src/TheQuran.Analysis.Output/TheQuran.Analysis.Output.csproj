@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="CsvHelper" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\TheQuran.Analysis.Core\TheQuran.Analysis.Core.csproj" />
+    <ProjectReference Include="..\TheQuran.Analysis.Metrics\TheQuran.Analysis.Metrics.csproj" />
+    <ProjectReference Include="..\TheQuran.Analysis.Code19\TheQuran.Analysis.Code19.csproj" />
+    <ProjectReference Include="..\TheQuran.Analysis.GoldenRatio\TheQuran.Analysis.GoldenRatio.csproj" />
+    <ProjectReference Include="..\TheQuran.Analysis.WordAnalysis\TheQuran.Analysis.WordAnalysis.csproj" />
+    <ProjectReference Include="..\TheQuran.Analysis.Patterns\TheQuran.Analysis.Patterns.csproj" />
+  </ItemGroup>
+
+</Project>
