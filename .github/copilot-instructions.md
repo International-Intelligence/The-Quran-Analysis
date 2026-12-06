@@ -187,7 +187,7 @@ The following is project-specific (merged from the former `CLAUDE.md`) and is **
 upstream template. The template upgrade overwrites this file, so re-merge this block by hand after
 every `upgrade-template.py` run.
 
-**Book work:** lives in the sibling repository `The Quran - Only the Book` (`book/bible.md` there holds the research rules and the Quran-reference style). This repository has no `book/` folder.
+**Book work:** lives in the sibling repository `The Quran - Only the Book` (`src/bible.md` there holds the research rules and the Quran-reference style). This repository has no `book/` folder.
 
 **Post-Edit Hooks** (configured in `.claude/settings.json`):
 - **Build hook:** `dotnet build` runs once at the end of a task via the `Stop` hook, and only when files under `src/` or `tests/` changed since the last successful build.
@@ -233,7 +233,7 @@ These files contain detailed guidance. Load them when the task type matches — 
 - `code-reviewer` — Code quality and architecture review specialist. Use when reviewing code for SOLID principles, CQRS patterns, security issues, or architecture compliance before merging.
 - `council` — Convenes a council for a decision that is expensive to reverse — seats briefed with conflicting mandates return positions formed independently, each carrying a self-objection, and a chair synthesizes on the merits while recording dissent verbatim instead of averaging it away. Use when a change alters an established architecture decision, breaks a public contract that other code or consumers depend on, performs a destructive data migration, alters the existing security posture rather than applying the documented pattern, or when two documented rules conflict with no obvious winner. Trigger whenever the user says "run a council", "convene a council", "council this decision", "get independent positions on this", or flags a choice as irreversible. Advisory verdict, never a vote. Do not trigger for bug fixes with a known root cause, additive or backward-compatible changes, behavior-preserving refactors, tests, or documentation.
 - `csharp-xunit` — Get best practices for XUnit unit testing, including data-driven tests
-- `design-interrogation` — > Structured design interrogation — interview the user relentlessly about a plan, architecture, or technical decision until every branch of the decision tree is resolved. Consumes product-discovery output when available. Use whenever a user says "grill me", "stress-test my plan", "poke holes in this", "challenge my design", "interview me about this design", or wants a rigorous review of any design, architecture, or technical proposal — even if they don't use these exact words. Use when a plan, architecture, or technical decision needs pressure-testing before you commit to it. When in doubt, trigger this skill.
+- `design-interrogation` — Structured design interrogation — interview the user relentlessly about a plan, architecture, or technical decision until every branch of the decision tree is resolved. Consumes product-discovery output when available. Use whenever a user says "grill me", "stress-test my plan", "poke holes in this", "challenge my design", "interview me about this design", or wants a rigorous review of any design, architecture, or technical proposal — even if they don't use these exact words. Use when a plan, architecture, or technical decision needs pressure-testing before you commit to it. When in doubt, trigger this skill.
 - `dotnet-engineer` — .NET/C#/Blazor/MAUI development expert. Use for implementing CQRS handlers, API endpoints, Blazor components, MAUI apps, or any .NET code development tasks.
 - `gap-review` — Validates a generated or implemented solution against the original architecture document and design decisions. Run after solution-generator or after completing feature implementation to verify alignment. Trigger whenever the user says "gap review", "validate the implementation", "check against the design", or after solution generation completes. Identifies gaps, deviations, and missing decisions.
 - `nuget-manager` — Manage NuGet packages in .NET projects/solutions. Use this skill when adding, removing, or updating NuGet package versions. It enforces using `dotnet` CLI for package management and provides strict procedures for direct file edits only when updating versions.
@@ -255,7 +255,7 @@ These files contain detailed guidance. Load them when the task type matches — 
 - `vertical-slices` — Translates use cases and user stories into vertical slice blueprint JSON for feature-by-feature implementation. Use after solution-generator to plan each feature as a self-contained vertical slice spanning all layers. Trigger whenever the user says "vertical slice", "feature blueprint", "implement feature by feature", or wants to break down user stories into implementable slices.
 
 ### Agents
-- `C# Expert` — An agent designed to assist with software development tasks for .NET projects. # version: 2026-01-20a
+- `C# Expert` — An agent designed to assist with software development tasks for .NET projects.
 - `architect` — Solution architecture and system design — designs features, chooses patterns, defines component boundaries, and produces implementation blueprints. Use for feature design, pattern selection, component boundaries, and architecture analysis.
 - `C#/.NET Janitor` — Perform janitorial tasks on C#/.NET code including cleanup, modernization, and tech debt remediation.
 - `designer` — Visual/graphical design — color palettes, typography, spacing, branding, iconography, accessibility contrast, and visual hierarchy. Use for visual design — color palettes, typography, branding, design tokens, and accessibility contrast.
@@ -349,15 +349,13 @@ Load these files based on task type:
 | .NET / CQRS | `.ai/skills/dotnet-engineer/SKILL.md`, `.ai/patterns/cqrs-patterns.md`, `.ai/reference/critical-rules.md` |
 | API Endpoints | `.ai/patterns/api-patterns.md`, `.ai/reference/templates/endpoint.cs.txt` |
 | Unit Tests | `.ai/skills/unit-tester/SKILL.md`, `.ai/patterns/testing-patterns.md`, `.ai/reference/templates/test-class.cs.txt` |
-| UI/E2E Tests | `.ai/skills/playwright-tester/SKILL.md`, `.ai/patterns/testing-patterns.md` |
-| Blazor UI | `.ai/skills/blazor-specialist/SKILL.md`, `.ai/patterns/mvvm.md` |
-| MAUI | `.ai/skills/maui-specialist/SKILL.md`, `.ai/patterns/mvvm.md` |
+| UI/E2E Tests | ``, `.ai/patterns/testing-patterns.md` |
+| Blazor UI | ``, `.ai/patterns/mvvm.md` |
+| MAUI | ``, `.ai/patterns/mvvm.md` |
 | Architecture | `.ai/skills/architect/SKILL.md`, `.ai/project/architecture.md` |
 | Code Review | `.ai/skills/code-reviewer/SKILL.md`, `.ai/checklists/pre-submission.md` |
-| Security | `.ai/skills/security/SKILL.md`, `.ai/skills/api-security/SKILL.md` |
+| Security | `.ai/skills/security/SKILL.md`, `` |
 | Performance | `.ai/skills/performance-engineer/SKILL.md` |
-| Database | `.ai/skills/database-migration/SKILL.md` |
-| DevOps | `.ai/skills/devops-engineer/SKILL.md` |
 | Documentation | `.ai/skills/technical-writer/SKILL.md` |
 | Bulk Refactoring | `.ai/skills/refactor/SKILL.md` |
 | Design Interrogation | `.ai/skills/design-interrogation/SKILL.md` |

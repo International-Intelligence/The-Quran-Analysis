@@ -15,20 +15,20 @@ public static class HashEngine
     {
         var m = new Dictionary<string, int>
         {
-            ["bismillah_lc"]   = q[1][0].LetterCount,
+            ["bismillah_lc"]   = BookRules.LetterCount(q[1][0].Text),
             ["s110_wordcount"] = q[110].Sum(v => v.WordCount),
             ["s96_from_end"]   = 114 - 96 + 1,
             ["s96_vc"]         = q[96].Count,
             ["Q_s42"]          = PhysicalFacts.LetterFreqInSura(q, 42, 'ق'),
             ["Q_s50"]          = PhysicalFacts.LetterFreqInSura(q, 50, 'ق'),
-            ["s9_lc"]          = q[9].Sum(v => v.LetterCount),
-            ["s107_lc"]        = q[107].Sum(v => v.LetterCount),
+            ["s9_lc"]          = q[9].Sum(v => BookRules.LetterCount(v.Text)),
+            ["s107_lc"]        = q[107].Sum(v => BookRules.LetterCount(v.Text)),
             ["ayin_quran"]     = PhysicalFacts.LetterFreqAll(q, 'ع'),
             ["ta_quran"]       = PhysicalFacts.LetterFreqAll(q, 'ط'),
             ["alef_init"]      = PhysicalFacts.LetterFreqInSuras(q, InitialedSuras, 'ا'),
-            ["av_wahid"]       = (int)ArabicNormalizer.AbjadValue("واحد"),
-            ["av_ashr"]        = (int)ArabicNormalizer.AbjadValue("عشر"),
-            ["av_sab3a"]       = (int)ArabicNormalizer.AbjadValue("سبعة"),
+            ["av_wahid"]       = (int)BookRules.Jummal("واحد"),
+            ["av_ashr"]        = (int)BookRules.Jummal("عشر"),
+            ["av_sab3a"]       = (int)BookRules.Jummal("سبعة"),
         };
 
         return m.ToDictionary(

@@ -8,6 +8,8 @@ public static class ClaimReferences
     private const string Khalifa = "Khalifa App. 1";
     private const string Site = "Site";
     private const string Pdf = "PDF";
+    private const string Qm = "QM";
+    private const string Qv = "QV";
 
     private static readonly Dictionary<string, string> Map = new(StringComparer.Ordinal)
     {
@@ -119,6 +121,37 @@ public static class ClaimReferences
         ["P08"] = $"{Pdf} · Q 1–114",
         ["P09"] = $"{Pdf} · صلاة",
         ["P10"] = $"{Pdf} · صلاة",
+
+        // ── Golden ratio and structure (G) ────────────────────────────────
+        ["G01"] = "Q 1–114 · structure · GoldenRatioEngine",
+        ["G02"] = "Q 1–114 · structure",
+        ["G03"] = "Q 1–114 · structure",
+        ["G04"] = "Q 1–114 · structure",
+        ["G05"] = "Q 1–114 · structure",
+        ["G06"] = "Q 1–114 · probe",
+        ["G07"] = $"{Qm} · Q 16:18 · probe",
+        ["G08"] = $"{Qm} · Q 1–114",
+        ["G09"] = $"{Qm} · Q 1–114",
+        ["G10"] = $"{Qm} · Q 1–114",
+
+        // ── Word-count claims (W) ─────────────────────────────────────────
+        ["W01"] = $"{Qm} · ملائكة",
+        ["W02"] = $"{Qm} · شياطين",
+        ["W03"] = $"{Qm} · إيمان",
+        ["W04"] = $"{Qm} · كفر",
+        ["W05"] = $"{Qm} · حر",
+        ["W06"] = $"{Qm} · برد",
+        ["W07"] = $"{Qm} · البر",
+        ["W08"] = $"{Qm} · البحر",
+        ["W09"] = $"{Qm} · حياة",
+        ["W10"] = $"{Qm} · موت",
+        ["W11"] = $"{Qm} · الدنيا",
+        ["W12"] = $"{Qm} · الآخرة",
+        ["W13"] = $"{Qm} · نفع",
+        ["W14"] = $"{Qm} · فساد",
+        ["W15"] = $"{Qv} · آدم",
+        ["W16"] = $"{Qv} · عيسى",
+        ["W17"] = $"{Qv} · يوم",
     };
 
     public static string For(string factId) => Map.GetValueOrDefault(factId, "—");

@@ -72,26 +72,10 @@ public static class QuranLoader
     }
 
     /// <summary>
-    /// Try common resource paths in order; throw if none found.
-    /// Search order: ./quran_simple.txt, ./resources/quran_simple.txt, ./resources/quran.json
+    /// Loads the default edition, quran_simple.txt, from the app repository (<see cref="QuranSource"/>).
+    /// No local copy is searched.
     /// </summary>
-    public static QuranText LoadDefault()
-    {
-        string[] candidates =
-        [
-            "quran_simple.txt",
-            Path.Combine("resources", "quran_simple.txt"),
-            "quran_simple.txt",
-            Path.Combine("resources", "quran_simple.txt"),
-            Path.Combine("resources", "quran.json"),
-            "quran.json",
-        ];
-        foreach (var path in candidates)
-            if (File.Exists(path)) return Load(path);
-
-        throw new FileNotFoundException(
-            $"No Quran data file found. Tried: {string.Join(", ", candidates)}");
-    }
+    public static QuranText LoadDefault() => Load(QuranSource.Require("quran_simple.txt"));
 
     // -------------------------------------------------------------------------
 

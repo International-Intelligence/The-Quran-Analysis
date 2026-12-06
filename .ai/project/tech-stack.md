@@ -26,22 +26,22 @@ Versions are pinned centrally in `Directory.Packages.props` (Central Package Man
 |----------|---------|---------|---------|
 | Numerics / mathematics | I-Synergy.Framework.Mathematics | 2026.11119.12316 | `Patterns` |
 | CSV | CsvHelper | 34.1.0 | `Code19`, `Output`, `WordAnalysis`, `Report` |
-| PDF | Syncfusion.Pdf.Net.Core | 35.2.12 | `Report` |
+| Word | DocumentFormat.OpenXml | 3.5.1 | `Report` (MIT, no licence key) |
 | Testing | MSTest | 4.5.3 | `Tests` |
 | Assertions | FluentAssertions | 8.11.0 | `Tests` |
 | Coverage | coverlet.collector | 10.1.1 | `Tests` |
 
-Syncfusion requires a license key at runtime, supplied through the `SYNCFUSION_LICENSE_KEY`
-environment variable. Do not commit it.
+The Word reports use Calibri for Latin text and Traditional Arabic for Arabic runs, both shipped with Office on
+Windows; no fonts are embedded and no licence key is needed.
 
 ## Data
 
-- **Inputs:** plain text in `resources/Quran/` (pipe-separated `.txt` editions, and `quran_structure.json`).
-  `QuranLoader` also accepts JSON. The Runner's default lookup prefers `quran_simple_bismillah.txt`, then
-  `quran_simple.txt`, then `quran.json`.
-- **Fonts:** `assets/fonts/ttf/` (Report PDFs)
-- **Outputs:** CSV, JSON, and Markdown from `Runner` (under `<output>/output/`); verdict PDFs in
-  `documents/analysis/`; counting trace from `Diagnostics` in `.ai/tmp/` (git-ignored)
+- **Inputs:** plain text in the app repository's `resources/Quran/` (pipe-separated `.txt` editions, and
+  `quran_structure.json`), read through `QuranSource` (default `../The Quran/resources/Quran`, or `QURAN_SOURCE`).
+  Nothing is copied into this repository. `QuranLoader` also accepts JSON. The Runner's lookup prefers
+  `quran_simple_bismillah.txt`, then `quran_simple.txt`, then `quran.json`.
+- **Outputs:** CSV, JSON, and Markdown from `Runner` (under `<output>/output/`); verdict Word documents and
+  `claim-verdicts.md` in `documents/analysis/`; counting trace from `Diagnostics` in `.ai/tmp/` (git-ignored)
 
 No database, ORM, or message bus.
 

@@ -176,4 +176,70 @@ public static class CountingRules
                stem.Length > 3 &&
                stem[3] == 'ن';
     }
+
+    // ── Alternative readings ───────────────────────────────────────────────
+    //
+    // These are not the primary rules. The primary verdicts stay as they are; each alternative
+    // is reported beside its claim so the reader can see which counting convention reproduces
+    // the published number. The choice between rules is not made here.
+
+    /// <summary>
+    /// Alternative F11 rule: every form <see cref="AllahForms"/> counts, plus the three oath and
+    /// interrogative forms it excludes: تالله, وتالله and ابالله.
+    /// </summary>
+    public static int AllahFormsWithOaths(QuranText q) =>
+        AllahForms(q) + Exact(q, "تالله") + Exact(q, "وتالله") + Exact(q, "ابالله");
+
+    /// <summary>
+    /// Alternative N20 rule: <see cref="AllahFormsWithOaths"/> restricted to 1:1 through 9:127.
+    /// Verse-0 Bismillahs in suras 2–8 fall inside the range and are counted when present.
+    /// </summary>
+    public static int AllahFormsWithOathsTo9v127(QuranText q) =>
+        AllTokensWithVerse(q)
+            .Where(x => x.Verse.Sura < 9 || (x.Verse.Sura == 9 && x.Verse.Number <= 127))
+            .Count(x => IsAllahFormWithOaths(x.Token));
+
+    /// <summary>
+    /// True for a token counted by <see cref="AllahFormsWithOaths"/>: every token ending in لله
+    /// except the root-collision words (خلل, ضلل, ظلل, يضلله). The oath and interrogative forms
+    /// end in لله and contain none of those roots, so they are included.
+    /// </summary>
+    public static bool IsAllahFormWithOaths(string token) =>
+        token.EndsWith("لله", StringComparison.Ordinal) &&
+        !token.Contains("خلل", StringComparison.Ordinal) &&
+        !token.Contains("ضلل", StringComparison.Ordinal) &&
+        !token.Contains("ظلل", StringComparison.Ordinal);
+
+    /// <summary>
+    /// Whole-token forms of يوم ("day") for the alternative P02 rule. The list was selected with
+    /// the target (365) known, after the primary rule gave 453. Plurals, duals, يومئذ and forms
+    /// carrying a pronoun are left out.
+    /// </summary>
+    public static readonly string[] YawmWholeForms =
+    [
+        "يوم", "اليوم", "يوما", "ويوم", "واليوم", "فاليوم", "باليوم", "ليوم", "وباليوم", "بيوم",
+    ];
+
+    /// <summary>Alternative P02 rule: the whole tokens in <see cref="YawmWholeForms"/>.</summary>
+    public static int YawmWholeTokens(QuranText q) =>
+        AllTokens(q).Count(t => YawmWholeForms.Contains(t, StringComparer.Ordinal));
+
+    /// <summary>
+    /// Alternative P05 rule for قل: the bare word with its conjunction and particle prefixes,
+    /// قل + وقل + فقل. The primary <see cref="WordFreq"/> counts only the bare word.
+    /// </summary>
+    public static int QulWithPrefixes(QuranText q) =>
+        Exact(q, "قل") + Exact(q, "وقل") + Exact(q, "فقل");
+
+    /// <summary>
+    /// Alternative P09 rule: tokens containing صلاة with ة kept distinct from ت. The normaliser
+    /// folds ة into ت, so this reads the verse text with the folding switched off.
+    /// </summary>
+    public static int SalatWithTaMarbuta(QuranText q) =>
+        q.AllVerses.Sum(v => ArabicNormalizer.WordTokens(v.Text, foldTaMarbuta: false)
+            .Count(t => t.Contains("صلاة", StringComparison.Ordinal)));
+
+    /// <summary>Every token with the verse it occurs in.</summary>
+    private static IEnumerable<(string Token, Verse Verse)> AllTokensWithVerse(QuranText q) =>
+        q.AllVerses.SelectMany(v => v.Words.Select(w => (w, v)));
 }

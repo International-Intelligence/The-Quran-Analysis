@@ -14,7 +14,7 @@ public class AnalysisRunner
 {
     public async Task RunAsync(string[] args)
     {
-        string resourcesDir = GetArg(args, "--resources", FindResourcesDir());
+        string resourcesDir = GetArg(args, "--resources", QuranSource.Folder());
         string outputBase   = GetArg(args, "--output", Path.Combine(AppContext.BaseDirectory, "output"));
         string inputFile    = HasArg(args, "--file")
             ? GetArg(args, "--file", "")
@@ -190,36 +190,17 @@ public class AnalysisRunner
         Console.WriteLine($"{"Permutation test (φ)",-40} {goldenRatio.PermutationTest.Summary}");
     }
 
-    private static string FindResourcesDir()
+    private static string ResolveQuranFile(string quranFolder)
     {
-        var dir = new DirectoryInfo(AppContext.BaseDirectory);
-        while (dir != null)
+        // Prefer Bismillah-inclusive editions (unnumbered Bismillahs in verse 1 text), then the simple edition.
+        foreach (var name in new[] { "quran_simple_bismillah.txt", "quran_simple.txt", "quran.json" })
         {
-            var candidate = Path.Combine(dir.FullName, "resources");
-            if (File.Exists(Path.Combine(candidate, "Quran", "quran_simple.txt")) ||
-                File.Exists(Path.Combine(candidate, "quran_simple.txt")) ||
-                File.Exists(Path.Combine(candidate, "quran.json")))
-                return candidate;
-            dir = dir.Parent;
+            var path = Path.Combine(quranFolder, name);
+            if (File.Exists(path)) return path;
         }
-        throw new DirectoryNotFoundException("Cannot locate resources/ from " + AppContext.BaseDirectory);
-    }
-
-    private static string ResolveQuranFile(string resourcesDir)
-    {
-        // Prefer Bismillah-inclusive editions (unnumbered Bismillahs in verse 1 text)
-        var nestedBism = Path.Combine(resourcesDir, "Quran", "quran_simple_bismillah.txt");
-        if (File.Exists(nestedBism)) return nestedBism;
-        var simpleBism = Path.Combine(resourcesDir, "quran_simple_bismillah.txt");
-        if (File.Exists(simpleBism)) return simpleBism;
-        var nested = Path.Combine(resourcesDir, "Quran", "quran_simple.txt");
-        if (File.Exists(nested)) return nested;
-        var simple = Path.Combine(resourcesDir, "quran_simple.txt");
-        if (File.Exists(simple)) return simple;
-        var json = Path.Combine(resourcesDir, "quran.json");
-        if (File.Exists(json)) return json;
         throw new FileNotFoundException(
-            $"No Quran data file found in {resourcesDir}. Tried: quran_simple_bismillah.txt, quran_simple.txt, quran.json");
+            $"No Quran data file found in {quranFolder}. Tried: quran_simple_bismillah.txt, quran_simple.txt, quran.json. " +
+            $"Check out the app repository or set {QuranSource.EnvironmentVariable}.");
     }
 
     private static bool HasArg(string[] args, string flag)

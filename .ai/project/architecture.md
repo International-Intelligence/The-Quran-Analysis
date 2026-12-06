@@ -4,7 +4,8 @@
 
 This solution holds only the analysis discipline of the former monorepo. It is a set of .NET class
 libraries (the analysis engines), three console entry points, an exploratory MSTest project, and the
-committed inputs and outputs (`resources/Quran/`, `documents/analysis/`, `assets/fonts/ttf/`).
+committed outputs (`documents/analysis/`). The Quran text is read from the app
+repository (`QuranSource`) and is not kept here.
 
 It has no database, no HTTP API, no authentication, and no UI. The app, API, data layer, Aspire
 orchestration, store deployment, and book live in the sibling repositories `The Quran` and
@@ -14,7 +15,7 @@ orchestration, store deployment, and book live in the sibling repositories `The 
 
 **Pipeline of pure-ish engines.** Each engine takes the loaded `QuranText` (and, where needed, results
 from other engines) and returns result records. Console runners compose the engines and hand the results
-to exporters or the PDF report. No engine reads files or writes output itself; file access lives in
+to exporters or the Word report. No engine reads files or writes output itself; file access lives in
 `QuranLoader` (input) and in `Output` / `Report` (output).
 
 **Why:** the claims are research claims. Every number must be traceable from the raw text through the
@@ -28,7 +29,7 @@ engine that computed it, so each step stays small, deterministic, and re-runnabl
 | CQRS (I-Synergy.Framework.CQRS) | No | No commands or queries; the template's CQRS rules do not apply here |
 | DDD bounded contexts | No | One domain (Quran text analysis), split into engine projects by analysis type |
 | Vertical slices | No | Split by analysis kind, not by feature slice |
-| Repository / EF Core | No | Inputs are text files; outputs are CSV, JSON, Markdown, and PDF |
+| Repository / EF Core | No | Inputs are text files; outputs are CSV, JSON, Markdown, and Word (.docx) |
 | Dependency injection | No | Engines are instantiated directly by the entry points |
 
 The template rules for CQRS handlers, EF Core `DataContext`, Minimal API endpoints, Kiota clients, and
@@ -102,26 +103,24 @@ src/
 ├── TheQuran.Analysis.Output/          ← CsvExporter, JsonExporter (CSV, JSON, Markdown files)
 ├── TheQuran.Analysis.Runner/          ← Console entry point: runs all engines, writes Output files
 ├── TheQuran.Analysis.Diagnostics/     ← Console entry point: Markdown trace of Code 19 intermediate values
-└── TheQuran.Analysis.Report/          ← Console entry point: verdict PDFs (ClaimSets, ClaimReferences, VerdictReport)
+└── TheQuran.Analysis.Report/          ← Console entry point: verdict Word documents (ClaimSets, ClaimReferences, WordReport)
 
 tests/
 └── TheQuran.Analysis.Tests/           ← Exploratory MSTest tests (opt-in; IsTestProject=false by default)
 
-resources/Quran/                       ← Quran editions, translations, structure data (inputs)
-assets/fonts/ttf/                      ← Fonts for the Report PDFs
-documents/analysis/                    ← Generated verdict PDFs (outputs)
+documents/analysis/                    ← Generated verdict Word documents and claim-verdicts.md (outputs)
 ```
 
 ## Data Flow
 
 ```
-resources/Quran/quran_simple.txt (or another edition, via --file)
+The app repository's resources/Quran/quran_simple.txt via QuranSource (or another edition, via --file)
   → QuranLoader.Load            (Core: parses pipe-separated .txt or JSON into QuranText)
   → ArabicNormalizer            (Core: diacritic/alef normalisation, letter/word/abjad counts)
   → Engines                     (Metrics, Code19, GoldenRatio, Patterns, WordAnalysis)
   → Result records              (per verse, sura, fact, pattern, word)
   → CsvExporter / JsonExporter  (Runner → <output>/output/*.csv, *.json)
-  → VerdictReport               (Report: PermutationTest + PhysicalFacts → documents/analysis/*.pdf)
+  → WordReport                  (Report: PermutationTest + PhysicalFacts → documents/analysis/*.docx)
   → Diagnostics trace           (Diagnostics → .ai/tmp/counting-trace.md)
 ```
 
@@ -130,9 +129,9 @@ resources/Quran/quran_simple.txt (or another edition, via --file)
 | Entry point | Reads | Writes |
 |---|---|---|
 | `Runner` | Edition file (`--file`, or resolved from `--resources`) | `<output>/output/` CSV and JSON |
-| `Diagnostics` | `resources/Quran/quran_simple.txt` | `.ai/tmp/counting-trace.md` (default) |
-| `Report` | `resources/Quran/quran_simple.txt`, `assets/fonts/ttf` | `documents/analysis/*.pdf` (default); needs `SYNCFUSION_LICENSE_KEY` |
-| Tests | `resources/Quran/quran_simple.txt` (located by walking up from the binary) | Test results only |
+| `Diagnostics` | `quran_simple.txt` via `QuranSource` | `.ai/tmp/counting-trace.md` (default) |
+| `Report` | `quran_simple.txt` via `QuranSource` | `documents/analysis/*.docx` and `claim-verdicts.md` (default); no licence needed |
+| Tests | `quran_simple.txt` via `QuranSource` (app repository) | Test results only |
 
 All entry points locate the repository root by walking up from `AppContext.BaseDirectory`, so they do not
 depend on the working directory.
@@ -149,5 +148,5 @@ depend on the working directory.
 
 1. Exploratory code: engine outputs are research results, not verified facts in their own right.
 2. `Runner` catches exceptions, prints `FAILED: ...`, and still exits with code 0.
-3. The Report needs a Syncfusion license key in the environment; it is not stored in the repository.
+3. The Report needs no licence key: the Word documents are written with the Open XML SDK (MIT).
 4. The `src/*/readme.md` files are placeholders and are not project documentation.

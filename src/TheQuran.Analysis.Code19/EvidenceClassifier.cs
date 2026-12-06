@@ -37,7 +37,7 @@ public static class EvidenceClassifier
         // A claim whose family under-performs chance cannot be evidence for the code,
         // whichever way its own arithmetic falls.
         var family = PreRegistration.FamilyOf(fact.FactId, all);
-        if (family.Opportunities >= 5 && !family.AtOrAboveChance)
+        if (family.Applies && family.Opportunities >= 5 && !family.AtOrAboveChance)
             return EvidenceClass.BelowChance;
 
         if (PreRegistration.IsPublished(fact.FactId))
@@ -54,6 +54,9 @@ public static class EvidenceClassifier
         {
             EvidenceClass.PreRegistered =>
                 "Follows from the text being what it is; no search space to correct for.",
+            EvidenceClass.Selected when !family.Applies =>
+                "Found by searching the text or transcribed from the site. No 1-in-19 expectation applies to this " +
+                "family, so no chance correction is made.",
             EvidenceClass.Selected =>
                 $"One of {family.Opportunities} checks in its family; {family.ExpectedByChance:F1} hits expected by chance.",
             EvidenceClass.BelowChance =>

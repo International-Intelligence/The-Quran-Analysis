@@ -1,20 +1,27 @@
+using TheQuran.Analysis.Code19;
 using TheQuran.Analysis.Core;
 
 namespace TheQuran.Analysis.WordAnalysis;
 
-/// <summary>Single-pass word frequency analysis over the entire Quran.</summary>
+/// <summary>
+/// Single-pass word frequency analysis under the book method (<see cref="BookRules"/>): numbered verses only
+/// (the unnumbered verse-0 Bismillahs are not counted), words as written (<see cref="BookRules.Words"/>), and
+/// abjad values by ḥisāb al-jummal (<see cref="BookRules.Jummal"/>: ة = 400, ى = 10, ؤ = 6, ئ = 10, ء = 0).
+/// </summary>
 public static class WordFrequencyEngine
 {
-    /// <summary>Returns stats for every unique normalised word, ordered by frequency descending.</summary>
+    /// <summary>Returns stats for every unique word as written, ordered by frequency descending.</summary>
     public static List<WordStats> Analyze(QuranText q)
     {
-        var freq  = new Dictionary<string, int>();
-        var first = new Dictionary<string, (int Sura, int Verse)>();
-        var last  = new Dictionary<string, (int Sura, int Verse)>();
+        ArgumentNullException.ThrowIfNull(q);
 
-        foreach (var v in q.AllVerses)
+        var freq  = new Dictionary<string, int>(StringComparer.Ordinal);
+        var first = new Dictionary<string, (int Sura, int Verse)>(StringComparer.Ordinal);
+        var last  = new Dictionary<string, (int Sura, int Verse)>(StringComparer.Ordinal);
+
+        foreach (var v in q.NumberedVerses)
         {
-            foreach (var word in v.Words)
+            foreach (var word in BookRules.Words(v.Text))
             {
                 freq[word] = freq.GetValueOrDefault(word) + 1;
                 if (!first.ContainsKey(word)) first[word] = (v.Sura, v.Number);
@@ -24,7 +31,7 @@ public static class WordFrequencyEngine
 
         return [.. freq.Select(kv =>
         {
-            long av = ArabicNormalizer.AbjadValue(kv.Key);
+            long av = BookRules.Jummal(kv.Key);
             return new WordStats(
                 Word:               kv.Key,
                 Count:              kv.Value,

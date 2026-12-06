@@ -66,9 +66,10 @@ public static class GoldenRatioEngine
     }
 
     /// <summary>
-    /// Check the even-sum identity:
-    /// Even-positioned (position + verseCount) sums should total 6236 (total verses).
-    /// Odd-positioned sums should total 6555 (sum of 1..114).
+    /// Check the even-sum identity over the values (sura number + verse count):
+    /// the sum of the values that are even numbers should equal the total verse count (6236 in the book method);
+    /// the sum of the values that are odd numbers should equal 6555 (sum of 1..114). These are one fact: the sum
+    /// of all 114 values is 6555 + total verses.
     /// </summary>
     public static EvenOddIdentityResult ComputeEvenOddIdentity(int[] verseCounts, int totalVerses)
     {

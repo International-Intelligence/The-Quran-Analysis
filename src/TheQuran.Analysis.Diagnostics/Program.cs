@@ -12,8 +12,8 @@ public static class Program
 {
     public static void Main(string[] args)
     {
-        var repoRoot = FindRepoRoot();
-        var quran = QuranLoader.Load(Path.Combine(repoRoot, "resources", "Quran", "quran_simple.txt"));
+        var repoRoot = QuranSource.RepositoryRoot();
+        var quran = QuranLoader.Load(QuranSource.Require("quran_simple.txt"));
 
         var outPath = args.Length > 0
             ? Path.GetFullPath(args[0])
@@ -156,6 +156,8 @@ public static class Program
         }
         sb.AppendLine($"| **naive suffix total** | **{CountingRules.EndsWith(q, llh)}** | |");
         sb.AppendLine($"| **rule total** | **{CountingRules.AllahForms(q)}** | |");
+        sb.AppendLine($"| **alternative F11 rule (adds تالله, وتالله, ابالله)** | **{CountingRules.AllahFormsWithOaths(q)}** | |");
+        sb.AppendLine($"| **alternative N20 rule (1:1–9:127)** | **{CountingRules.AllahFormsWithOathsTo9v127(q)}** | |");
         sb.AppendLine();
 
         sb.AppendLine("### الرحمن — tokens containing رحمن");
@@ -202,10 +204,15 @@ public static class Program
         sb.AppendLine($"| F17 | Q 73:1–10 tokens | {s73} |");
         sb.AppendLine($"| P02 | يوم tokens (rule) | {CountingRules.YawmTokens(q)} |");
         sb.AppendLine($"| P02 | يوم tokens (naive contains) | {CountingRules.Contains(q, "يوم")} |");
+        sb.AppendLine($"| P02 (alternative) | whole-token list of ten forms | {CountingRules.YawmWholeTokens(q)} |");
+        sb.AppendLine($"| P05 | قل exact (primary) | {CountingRules.Exact(q, "قل")} |");
+        sb.AppendLine($"| P05 (alternative) | قل + وقل + فقل | {CountingRules.QulWithPrefixes(q)} |");
+        sb.AppendLine($"| P05 | قالوا contains | {CountingRules.Contains(q, "قالوا")} |");
         sb.AppendLine($"| P03 | أيام tokens (contains ايام) | {CountingRules.Contains(q, "ايام")} |");
         sb.AppendLine($"| P04 | شهر tokens (contains) | {CountingRules.Contains(q, "شهر")} |");
         sb.AppendLine($"| P09 | صلاة tokens (rule) | {CountingRules.SalatTokens(q)} |");
         sb.AppendLine($"| P09 | صلاة tokens (naive صلوت+صلات) | {CountingRules.Contains(q, "صلوت") + CountingRules.Contains(q, "صلات")} |");
+        sb.AppendLine($"| P09 (alternative) | صلاة with ة kept, from verse text | {CountingRules.SalatWithTaMarbuta(q)} |");
         sb.AppendLine($"| N15 | ومن exact | {CountingRules.Exact(q, "ومن")} |");
         sb.AppendLine($"| N16 | وان exact | {CountingRules.Exact(q, "وان")} |");
         sb.AppendLine($"| N19 | شيء exact | {CountingRules.Exact(q, "شيء")} |");
@@ -291,15 +298,4 @@ public static class Program
         sb.AppendLine();
     }
 
-    private static string FindRepoRoot()
-    {
-        var dir = new DirectoryInfo(AppContext.BaseDirectory);
-        while (dir is not null)
-        {
-            if (File.Exists(Path.Combine(dir.FullName, "resources", "Quran", "quran_simple.txt")))
-                return dir.FullName;
-            dir = dir.Parent;
-        }
-        throw new DirectoryNotFoundException("Cannot locate resources/Quran/quran_simple.txt");
-    }
 }

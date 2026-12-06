@@ -43,17 +43,26 @@ public enum EvidenceClass
 
 /// <summary>How many opportunities a claim's family offered, and how the correction was applied.</summary>
 /// <param name="Family">The family the correction is computed over.</param>
-/// <param name="Opportunities">Number of checks in that family that could have produced a hit.</param>
-/// <param name="ExpectedByChance">Opportunities ÷ 19 — the hits random text would give.</param>
-/// <param name="ObservedHits">Hits the family actually produced.</param>
-/// <param name="Ratio">Observed ÷ Expected. Below 1.0 means the family under-performs chance.</param>
+/// <param name="Opportunities">Number of checks in that family that could have produced a hit; null when no 1-in-19 expectation applies.</param>
+/// <param name="ExpectedByChance">Opportunities ÷ 19 — the hits random text would give; null when no 1-in-19 expectation applies.</param>
+/// <param name="ObservedHits">Hits the family actually produced; null when no 1-in-19 expectation applies.</param>
+/// <param name="Ratio">Observed ÷ Expected. Below 1.0 means the family under-performs chance; null when no 1-in-19 expectation applies.</param>
 public record FamilyEvidence(
-    string Family,
-    int    Opportunities,
-    double ExpectedByChance,
-    int    ObservedHits,
-    double Ratio)
+    string  Family,
+    int?    Opportunities,
+    double? ExpectedByChance,
+    int?    ObservedHits,
+    double? Ratio)
 {
-    /// <summary>True when the family produces at least as many hits as chance would.</summary>
-    public bool AtOrAboveChance => Ratio >= 1.0;
+    /// <summary>True when the family has a 1-in-19 expectation to correct against.</summary>
+    public bool Applies => ExpectedByChance is not null;
+
+    /// <summary>
+    /// True when the family produces at least as many hits as chance would. A family with no 1-in-19
+    /// expectation is never below chance.
+    /// </summary>
+    public bool AtOrAboveChance => Ratio is null || Ratio >= 1.0;
+
+    /// <summary>A family whose claims are not 1-in-19 checks: no expectation, no ratio, no chance correction.</summary>
+    public static FamilyEvidence NotApplicable(string family) => new(family, null, null, null, null);
 }

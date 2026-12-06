@@ -166,7 +166,7 @@ public class CountingRulesTests
     public void NullModel_RealTextBarelyBeatsRandomLetters()
     {
         // Each run replaces every letter with one drawn from the corpus distribution. The
-        // real text produces 4 divisible sets against a null mean near 1.7. That is more than
+        // real text produces 4 per-sura totals divisible by 19 (default letter reader, version A) against a null mean near 1.7. That is more than
         // chance but does not reach p < 0.05, so the claim is suggestive, not established.
         var report = PermutationTest.Run(Q(), runs: 2_000, seed: 19);
 
