@@ -1,6 +1,6 @@
 # Claim verdicts across four text versions
 
-Generated 06 December 2026 by `TheQuran.Analysis.Report` from `quran_simple.txt` in the app repository (`The Quran/resources/Quran/`, or the folder named by `QURAN_SOURCE`). Each figure is computed by the engine; nothing is typed in. The primary verdicts use the primary counting rules. The alternative readings are listed separately and do not replace them.
+Generated 11 December 2026 by `TheQuran.Analysis.Report` from `quran_simple.txt` in the app repository (`The Quran/resources/Quran/`, or the folder named by `QURAN_SOURCE`). Each figure is computed by the engine; nothing is typed in. The primary verdicts use the primary counting rules. The alternative readings are listed separately and do not replace them.
 
 ## Method
 
