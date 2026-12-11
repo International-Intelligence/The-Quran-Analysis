@@ -42,9 +42,21 @@ public static class ArabicNormalizer
     /// The Abjad table is the single source of truth.</summary>
     public static bool IsArabicLetter(char c) => Abjad.ContainsKey(c);
 
+    /// <summary>
+    /// The Uthmanic rasm writes the hamza of شيء (thing) as ى followed by ء (شَىءٍ). Alef maksura
+    /// otherwise folds to alef, which would turn the word into شاء (the verb "to will"). Before a
+    /// hamza the letter is ي, so this pre-pass restores it. quran_simple.txt contains no ى before ء,
+    /// so the simple text is unaffected.
+    /// </summary>
+    private static string FoldMaksuraBeforeHamza(string text) =>
+        text.Contains("ىء", StringComparison.Ordinal)
+            ? text.Replace("ىء", "يء", StringComparison.Ordinal)
+            : text;
+
     /// <summary>Returns the normalised Arabic letters in <paramref name="text"/>.</summary>
     public static List<char> ArabicLetters(string text)
     {
+        text = FoldMaksuraBeforeHamza(text);
         var result = new List<char>();
         foreach (char ch in text)
         {
@@ -62,28 +74,43 @@ public static class ArabicNormalizer
     public static long AbjadValue(string text)
         => ArabicLetters(text).Sum(c => Abjad.GetValueOrDefault(c, 0));
 
-    /// <summary>Strip diacritics and unify alef variants; keep all other characters.</summary>
-    public static string NormalizeText(string text)
+    /// <summary>
+    /// Strip diacritics and unify alef variants; keep all other characters.
+    /// <para>
+    /// Pass <paramref name="foldTaMarbuta"/> false to keep ة distinct from ت. Spelling-sensitive
+    /// rules (such as the صلاة count) need that distinction, because the default folds it.
+    /// </para>
+    /// </summary>
+    public static string NormalizeText(string text, bool foldTaMarbuta = true)
     {
+        text = FoldMaksuraBeforeHamza(text);
         var sb = new StringBuilder(text.Length);
         foreach (char ch in text)
         {
             if (IsDiacritic(ch)) continue;
+            if (!foldTaMarbuta && ch == 'ة')
+            {
+                sb.Append(ch);
+                continue;
+            }
             sb.Append(AlefMap.GetValueOrDefault(ch, ch));
         }
         return sb.ToString();
     }
 
-    /// <summary>Split normalised text into Arabic-only word tokens.</summary>
-    public static List<string> WordTokens(string text)
+    /// <summary>
+    /// Split normalised text into Arabic-only word tokens. With <paramref name="foldTaMarbuta"/>
+    /// false, ة is kept as a letter of the token (see <see cref="NormalizeText"/>).
+    /// </summary>
+    public static List<string> WordTokens(string text, bool foldTaMarbuta = true)
     {
-        var norm = NormalizeText(text);
+        var norm = NormalizeText(text, foldTaMarbuta);
         var tokens = new List<string>();
         foreach (var raw in norm.Split(' ', StringSplitOptions.RemoveEmptyEntries))
         {
             var word = new StringBuilder();
             foreach (char c in raw)
-                if (IsArabicLetter(c)) word.Append(c);
+                if (IsArabicLetter(c) || (!foldTaMarbuta && c == 'ة')) word.Append(c);
             if (word.Length > 0) tokens.Add(word.ToString());
         }
         return tokens;

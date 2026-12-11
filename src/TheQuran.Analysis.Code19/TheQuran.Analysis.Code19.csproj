@@ -11,6 +11,7 @@
   <ItemGroup>
     <ProjectReference Include="..\TheQuran.Analysis.Core\TheQuran.Analysis.Core.csproj" />
     <ProjectReference Include="..\TheQuran.Analysis.Metrics\TheQuran.Analysis.Metrics.csproj" />
+    <ProjectReference Include="..\TheQuran.Analysis.GoldenRatio\TheQuran.Analysis.GoldenRatio.csproj" />
   </ItemGroup>
 
 </Project>

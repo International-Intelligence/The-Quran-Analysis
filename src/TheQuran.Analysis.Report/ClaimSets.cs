@@ -15,88 +15,86 @@ public enum ClaimEdition
 }
 
 /// <summary>
-/// Splits the checked claims into the two editions and groups them for the report.
+/// Splits the claims into the two editions and groups them into families for the report.
 /// </summary>
 public static class ClaimSets
 {
-    // Khalifa's own published claims: his numbered facts (F01–F34) and the FX extras,
-    // plus the 9:128–129 thesis his whole system rests on.
-    private static readonly HashSet<string> KhalifaPrefixes = ["F", "A"];
+    /// <summary>The concatenation family (NC01–NC15). It shares the prefix N with the novel findings.</summary>
+    public const string ConcatenationFamily = "NC";
 
-    // Findings this project originated: the novel N-series, the concatenation search,
-    // the site claims transcribed for comparison, and the PDF claim sheet.
-    private static readonly HashSet<string> ProjectPrefixes = ["N", "SC", "P"];
+    /// <summary>The novel-findings family (N01–N25), excluding the concatenations.</summary>
+    public const string NovelFamily = "N";
 
-    public static bool IsKhalifa(string factId) =>
-        KhalifaPrefixes.Any(p => factId.StartsWith(p, StringComparison.Ordinal));
+    /// <summary>Site claims (SC01–SC06).</summary>
+    public const string SiteFamily = "SC";
 
-    public static bool IsProject(string factId) =>
-        ProjectPrefixes.Any(p => factId.StartsWith(p, StringComparison.Ordinal));
+    /// <summary>Golden-ratio and structure claims (G01–G10).</summary>
+    public const string StructureFamily = "G";
 
-    public static IReadOnlyList<FactResult> For(ClaimEdition edition, IReadOnlyList<FactResult> facts) =>
-        facts.Where(f => edition == ClaimEdition.Khalifa ? IsKhalifa(f.FactId) : IsProject(f.FactId))
-             .ToList();
+    /// <summary>Word-count claims (W01–W17).</summary>
+    public const string WordFamily = "W";
+
+    /// <summary>Claim-sheet claims (P01–P10).</summary>
+    public const string ClaimSheetFamily = "P";
+
+    // Khalifa's own published claims: the 9:128–129 thesis (A), his numbered facts and the FX extras (F).
+    private static readonly string[] KhalifaPrefixes = ["F", "A"];
+
+    // Findings this project originated (N, NC) and the site and claim-sheet claims transcribed for comparison (SC, P).
+    private static readonly string[] ProjectPrefixes = ["N", "SC", "P", "G", "W"];
 
     /// <summary>Families of the Khalifa edition, in report order.</summary>
-    public static readonly (string Key, string Title, string Blurb)[] KhalifaFamilies =
+    private static readonly (string Key, string Title, string Blurb)[] KhalifaFamilies =
     [
         ("A", "The 9:128–129 thesis",
-            "The claim that two verses were added to Sura 9 — the foundation the rest of the system stands on."),
+            "The claim that two verses were added to Sura 9."),
         ("F", "Khalifa's numbered facts",
-            "F01–F34 plus the FX extras: the Bismillah, Sura 96, the divine names, and the muqattaʿāt letter sets."),
+            "The numbered facts and the FX extras: the Bismillah, Sura 96, the divine names, and the initial-letter sets."),
     ];
 
-    /// <summary>Families of the project edition, in report order.</summary>
-    public static readonly (string Key, string Title, string Blurb)[] ProjectFamilies =
+    /// <summary>Families of the project edition, in report order. NC is listed before N so that its claims are not matched by N.</summary>
+    private static readonly (string Key, string Title, string Blurb)[] ProjectFamilies =
     [
-        ("N", "Novel findings",
-            "N01–N25: word counts, letter counts, abjad values and sura volumes found by this project."),
         ("NC", "Numerical concatenations",
-            "NC01–NC15: the whole Quran's verse structure written as one large integer."),
+            "Each claim writes a sequence of verse and chapter numbers as one large integer and tests divisibility by 19."),
+        ("N", "Novel findings",
+            "Word, letter, abjad and sura-volume counts found by this project."),
         ("SC", "Site claims",
-            "SC01–SC06: claims transcribed from the reproducible-miracle site for comparison."),
+            "Claims transcribed from the reproducible-miracle site, for comparison."),
         ("P", "Claim-sheet findings",
-            "P01–P10: calendar words, prayer, and name-letter claims from the circulated claim sheet."),
+            "Calendar-word, prayer and name-letter claims from the circulated claim sheet, transcribed for comparison."),
+        ("G", "Golden ratio and structure",
+            "Sura and verse-count structure: the golden-ratio ratio (G01), the sum identities (G02, G03), the 57/57 split (G04), the 6×19 parity pattern (G05), the Fibonacci probe (G06), and the site's 16:18 probe (G07) and verse-number sums (G08–G10). G01–G05 are this project's; G07–G10 are transcribed from quranic-miracles.com."),
+        ("W", "Word-count claims",
+            "Word counts stated as figures by quranic-miracles.com and the reproducible-miracle site, counted under one word rule (forms listed in each claim) and transcribed for comparison."),
     ];
 
-    public static (string Key, string Title, string Blurb)[] FamiliesOf(ClaimEdition edition) =>
+    /// <summary>True when the claim belongs to the Khalifa edition.</summary>
+    public static bool IsKhalifa(string factId) => KhalifaPrefixes.Any(p => factId.StartsWith(p, StringComparison.Ordinal));
+
+    /// <summary>True when the claim belongs to the project edition.</summary>
+    public static bool IsProject(string factId) => ProjectPrefixes.Any(p => factId.StartsWith(p, StringComparison.Ordinal));
+
+    /// <summary>True when the claim belongs to the given edition.</summary>
+    public static bool Belongs(ClaimEdition edition, string factId) =>
+        edition == ClaimEdition.Khalifa ? IsKhalifa(factId) : IsProject(factId);
+
+    /// <summary>Families of an edition, in report order.</summary>
+    public static IReadOnlyList<(string Key, string Title, string Blurb)> FamiliesOf(ClaimEdition edition) =>
         edition == ClaimEdition.Khalifa ? KhalifaFamilies : ProjectFamilies;
 
+    /// <summary>
+    /// The family of a claim: the longest family key that is a prefix of its identifier. Matching the
+    /// longest key keeps NC01 in NC rather than N.
+    /// </summary>
     public static string Of(ClaimEdition edition, string factId)
     {
-        foreach (var (key, _, _) in FamiliesOf(edition))
-            if (factId.StartsWith(key, StringComparison.Ordinal))
-                return key;
-        return FamiliesOf(edition)[0].Key;
-    }
-
-    private static readonly Dictionary<FactLayers, string> LayerLabels = new()
-    {
-        [FactLayers.Structural] = "Structure",
-        [FactLayers.Textual] = "Text",
-        [FactLayers.LetterFrequency] = "Letters",
-        [FactLayers.CorpusFrequency] = "Corpus",
-        [FactLayers.Volume] = "Volume",
-        [FactLayers.Abjad] = "Abjad",
-        [FactLayers.Semantic] = "Words",
-        [FactLayers.Statistical] = "Aggregate",
-    };
-
-    public static IEnumerable<(string Label, IReadOnlyList<FactResult> Facts)> Dimensions(
-        IReadOnlyList<FactResult> facts)
-    {
-        foreach (var tier in Enum.GetValues<FactTiers>())
-        {
-            var subset = facts.Where(f => f.Tier == tier).ToList();
-            if (subset.Count > 0)
-                yield return ($"Tier — {tier}", subset);
-        }
-
-        foreach (var layer in Enum.GetValues<FactLayers>())
-        {
-            var subset = facts.Where(f => f.Layer == layer).ToList();
-            if (subset.Count > 0)
-                yield return ($"Layer — {LayerLabels[layer]}", subset);
-        }
+        var families = FamiliesOf(edition);
+        return families
+            .Select(f => f.Key)
+            .Where(k => factId.StartsWith(k, StringComparison.Ordinal))
+            .OrderByDescending(k => k.Length)
+            .DefaultIfEmpty(families[0].Key)
+            .First();
     }
 }

@@ -6,7 +6,7 @@ namespace TheQuran.Analysis.Code19;
 /// Permutation test for the muqattaʿāt claims.
 /// <para>
 /// The question a scientist asks is not "is this number divisible by 19?" but "would a text
-/// built the same way produce as many divisible sets?" The null model therefore has to change
+/// built the same way produce as many per-sura totals divisible by 19?" The null model therefore has to change
 /// something that <i>can</i> vary the counts.
 /// </para>
 /// <para>
@@ -47,7 +47,11 @@ public static class PermutationTest
         public bool Significant => PValue < 0.05;
     }
 
-    /// <summary>Aggregate result across every set.</summary>
+    /// <summary>
+    /// Aggregate result across every set. <see cref="ObservedTotal"/> and <see cref="NullMean"/> count one
+    /// per-sura total divisible by 19 for each sura listed in a set (a sura listed in two sets counts twice).
+    /// Combined totals over several suras are not tested.
+    /// </summary>
     public record Report(
         int Runs,
         IReadOnlyList<SetResult> Sets,
@@ -61,20 +65,25 @@ public static class PermutationTest
     /// <summary>
     /// Run a letter-substitution null test. Each run replaces every letter of every counted
     /// sura with one drawn from the corpus-wide frequency distribution, keeping the sura's
-    /// length, then recounts every set.
+    /// length, then recounts every set. Letters are read with <paramref name="reader"/>; the
+    /// corpus distribution is drawn over the same reader's letters.
     /// </summary>
-    public static Report Run(QuranText q, int runs = 10_000, int seed = 19)
+    public static Report Run(QuranText q, int runs = 10_000, int seed = 19, LetterReaders reader = LetterReaders.Default)
     {
+        Func<Verse, IEnumerable<char>> lettersOf = reader == LetterReaders.Book
+            ? BookVerseLetters
+            : v => v.Letters;
+
         // The letters counted, including verse 0, because that is what the facts measure
         // (Khalifa counted the Bismillah too: his A.S.Q. total of 209 requires it).
         var suraLetters = new Dictionary<int, char[]>();
         foreach (var s in Sets.SelectMany(x => x.Suras).Distinct())
-            suraLetters[s] = q[s].SelectMany(v => v.Letters).ToArray();
+            suraLetters[s] = q[s].SelectMany(lettersOf).ToArray();
 
         int observed = Sets.Sum(set => CountDivisible(set, suraLetters));
 
         // Corpus-wide letter distribution, used to draw replacement letters.
-        var corpus = q.AllVerses.SelectMany(v => v.Letters).ToArray();
+        var corpus = q.AllVerses.SelectMany(lettersOf).ToArray();
         var alphabet = corpus.Distinct().ToArray();
         var weights = alphabet.Select(c => corpus.Count(x => x == c)).ToArray();
 
@@ -109,6 +118,13 @@ public static class PermutationTest
         return new Report(runs, setResults, observed, mean, p);
     }
 
+    /// <summary>
+    /// The letters of a verse under the book method: the carrier of a hamza counts and the hamza never does, and
+    /// ى is counted as ي, as the book method counts the letter ي.
+    /// </summary>
+    private static IEnumerable<char> BookVerseLetters(Verse verse) =>
+        BookRules.BookLetters(verse.Text).Select(c => c == 'ى' ? 'ي' : c);
+
     private static char Sample(char[] alphabet, int[] weights, int total, Random rng)
     {
         int r = rng.Next(total);
@@ -137,7 +153,7 @@ public static class PermutationTest
     }
 
     /// <summary>
-    /// P(X ≥ k) for X ~ Binomial(n, p), summed directly. n is at most 29 here, so the
+    /// P(X ≥ k) for X ~ Binomial(n, p), summed directly. n is the number of suras in one set (at most 7 here), so the
     /// exact sum is cheap and avoids a normal approximation at the tails.
     /// </summary>
     private static double BinomialAtLeast(int k, int n, double p)

@@ -2,30 +2,25 @@ using TheQuran.Analysis.Core;
 
 namespace TheQuran.Analysis.Tests;
 
-/// <summary>Locates the canonical Quran source file from the repository resources folder.</summary>
+/// <summary>Locates the Quran source files in the app repository (<see cref="QuranSource"/>); no local copy is kept.</summary>
 internal static class TestHelper
 {
-    private static readonly string QuranFile = FindQuranFile();
+    private static readonly string QuranFile = FindEditionFile("quran_simple.txt");
 
     private static QuranText? _quran;
 
     public static QuranText LoadQuran()
         => _quran ??= QuranLoader.Load(QuranFile);
 
+    /// <summary>Loads another bundled edition, for example the Uthmanic <c>quran.txt</c>.</summary>
+    public static QuranText LoadEdition(string fileName)
+        => QuranLoader.Load(FindEditionFile(fileName));
+
+    /// <summary>Reads a bundled edition as raw text, for guards that check the file itself.</summary>
+    public static string ReadEdition(string fileName)
+        => File.ReadAllText(FindEditionFile(fileName));
+
     public static IEnumerable<object[]> AllSources => [[QuranFile]];
 
-    private static string FindQuranFile()
-    {
-        var dir = new DirectoryInfo(AppContext.BaseDirectory);
-        while (dir != null)
-        {
-            foreach (var sub in new[] { "Quran", "" })
-            {
-                var candidate = Path.Combine(dir.FullName, "resources", sub, "quran_simple.txt");
-                if (File.Exists(candidate)) return candidate;
-            }
-            dir = dir.Parent;
-        }
-        throw new FileNotFoundException("Cannot locate resources/quran_simple.txt from " + AppContext.BaseDirectory);
-    }
+    private static string FindEditionFile(string fileName) => QuranSource.Require(fileName);
 }

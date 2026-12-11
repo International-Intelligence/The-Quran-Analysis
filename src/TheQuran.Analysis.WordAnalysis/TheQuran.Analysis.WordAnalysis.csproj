@@ -10,6 +10,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\TheQuran.Analysis.Core\TheQuran.Analysis.Core.csproj" />
+    <ProjectReference Include="..\TheQuran.Analysis.Code19\TheQuran.Analysis.Code19.csproj" />
   </ItemGroup>
 
 </Project>

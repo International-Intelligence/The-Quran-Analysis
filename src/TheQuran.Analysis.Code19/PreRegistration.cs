@@ -45,11 +45,24 @@ public static class PreRegistration
         "P01", "P02", "P03", "P04", "P05", "P06", "P07", "P08", "P09", "P10",
     ];
 
+    /// <summary>
+    /// Golden-ratio and structure claims (G01–G10) and word-count claims (W01–W17). Found by searching or
+    /// transcribed from the site. They are not 1-in-19 checks (a sum, a ratio or a count of words), so no
+    /// chance expectation applies to them and they are kept out of every 1-in-19 family.
+    /// </summary>
+    private static readonly HashSet<string> StructureAndWord =
+        Enumerable.Range(1, 10).Select(i => $"G{i:D2}")
+            .Concat(Enumerable.Range(1, 17).Select(i => $"W{i:D2}"))
+            .ToHashSet();
+
     /// <summary>True when the claim was published by Khalifa before this analysis.</summary>
     public static bool IsPublished(string factId) => Published.Contains(factId);
 
     /// <summary>True when the claim was found by searching the text.</summary>
     public static bool IsSearched(string factId) => Searched.Contains(factId);
+
+    /// <summary>Identifiers of the claims found by searching; the 1-in-19 search families are built from these.</summary>
+    public static IReadOnlyCollection<string> SearchedIds => Searched;
 
     /// <summary>
     /// The number of opportunities a claim's family offered. A claim is only meaningful
@@ -68,9 +81,17 @@ public static class PreRegistration
         if (IsPublished(factId))
             return PublishedListEvidence(all);
 
+        // Structure and word claims are sums, ratios and word counts, not 1-in-19 checks: no expectation applies.
+        if (StructureAndWord.Contains(factId))
+            return FamilyEvidence.NotApplicable(StructureAndWordFamily);
+
         // The novel findings were searched for, so the search space is the whole set.
         return SearchedEvidence(all);
     }
+
+    /// <summary>Family name for the golden-ratio, structure and word claims.</summary>
+    public const string StructureAndWordFamily =
+        "Structure and word claims: no 1-in-19 expectation applies, no chance correction";
 
     private static FamilyEvidence MuqattaatEvidence(IReadOnlyList<FactResult> all)
     {

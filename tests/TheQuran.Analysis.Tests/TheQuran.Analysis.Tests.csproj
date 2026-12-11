@@ -44,6 +44,7 @@
     <ProjectReference Include="..\..\src\TheQuran.Analysis.WordAnalysis\TheQuran.Analysis.WordAnalysis.csproj" />
     <ProjectReference Include="..\..\src\TheQuran.Analysis.Patterns\TheQuran.Analysis.Patterns.csproj" />
     <ProjectReference Include="..\..\src\TheQuran.Analysis.Output\TheQuran.Analysis.Output.csproj" />
+    <ProjectReference Include="..\..\src\TheQuran.Analysis.Report\TheQuran.Analysis.Report.csproj" />
   </ItemGroup>
 
 </Project>

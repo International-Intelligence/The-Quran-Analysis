@@ -27,9 +27,12 @@ public class HashEngineTests
         syndrome["av_sab3a"].Item3.Should().BeTrue("abjad(سبعة) should be 532 = 28×19");
 
         // Letter-frequency constraints
-        syndrome["s9_lc"].Item3.Should().BeTrue("Sura 9 total letters should be 11115 = 585×19");
-        // s107_lc: 133 with Bismillah = 7×19 — still passes
-        syndrome["s107_lc"].Item3.Should().BeTrue("Sura 107 total letters should be 114 = 6×19");
+        // Sura 9 under the hamza carrier rule: 11089 (ء is not a letter), not divisible by 19.
+        syndrome["s9_lc"].Item1.Should().Be(11089);
+        syndrome["s9_lc"].Item3.Should().BeFalse("the carrier rule gives 11089 = 583×19 + 12");
+        // s107_lc under the hamza carrier rule: 132 with the Bismillah (ء is not a letter), not divisible by 19.
+        syndrome["s107_lc"].Item1.Should().Be(132, "Sura 107 with its verse-0 Bismillah under the carrier rule");
+        syndrome["s107_lc"].Item3.Should().BeFalse("the carrier rule gives 132 = 6×19 + 18");
 
         // Word-count constraint — 23 with Bismillah (19 + 4), not ÷19
         syndrome["s110_wordcount"].Item1.Should().Be(23);
@@ -50,12 +53,12 @@ public class HashEngineTests
     }
 
     [TestMethod]
-    public void Sura9_TotalLetters_Equals11115_DivisibleBy19()
+    public void Sura9_TotalLetters_UnderCarrierRule_Is11089_NotDivisibleBy19()
     {
         var quran = LoadQuran();
-        int lc    = quran[9].Sum(v => v.LetterCount);
-        lc.Should().Be(11115);
-        (lc % 19).Should().Be(0);
+        int lc    = quran[9].Sum(v => BookRules.LetterCount(v.Text));
+        lc.Should().Be(11089);
+        (lc % 19).Should().Be(12);
     }
 
     [TestMethod]
