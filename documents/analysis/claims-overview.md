@@ -58,7 +58,7 @@ The list contains repeats (F01 and F19; F23a–c; FX15 and N21; G02 and G03), so
 | N01 | 1 + … + 114 = 6555 | K1 table 25 uses this sum |
 | N07 | ط occurs 1273 times | QT |
 | N06, N09–N11, N17 | Letter and letter-value counts (see `claim-verdicts.md`) | — |
-| N18 | ي in sura 41: 285 (ئ counts as ي) | — |
+| N18 | ي in sura 41: 285 (ئ counts as ي) | **Unresolved.** K1 gives 285 only for ي + س in sura 36 (237 + 48); no claim for sura 41 found (see Open items) |
 | N22, N23 | Letter value of sura 57 is a multiple of 19; of sura 87 it is 26296 | — |
 | N08 | ا in the 29 lettered suras: 28063 | — |
 | N14–N16, N24, N25 | Counts of one written form (وما, هذا, ومن, وان, وهو, انزل) | — |
@@ -88,7 +88,7 @@ The list contains repeats (F01 and F19; F23a–c; FX15 and N21; G02 and G03), so
 | F11 | الله 2698 times | 2704 | 9:128–129 removed and اللهم left out | K1; K24 item 1 |
 | F13 | الرحيم 114 times | 115 | 9:128–129 removed | K1; K24 item 9 |
 | F21 | Bismillah words: 19, 2698, 57, 114 | fails | removal plus the word lists of F10 and F11 | K1 |
-| N20 | الله up to 9:127: 1273 | 1276 | اللهم left out | K24 item 3 |
+| N20 | الله up to 9:127: 1273 | 1276 | اللهم left out | K24 item 3 (the page says "through the end of Sura 9"; check whether 9:127 or 9:129 is meant) |
 | F24 | ن in sura 68: 133 | 131 | Bismillah counted and the initial written out as two ن | K1 |
 | F26 | ح + م in suras 40–46: 2147 | 2112 | Bismillahs counted | K1 table 3 |
 | F28 | ع س ق in sura 42: 209 | 208 | Bismillah counted | K1 |
@@ -155,6 +155,41 @@ F27 is a measurement. F20 is defective (expects 570 from parts that include the 
 | Verses with "God" from sura 9 to 27: 513 | not reproduced (532 with an earlier word list) | K24 item 6 |
 
 K1 and K24 contain many more claims (for example K24 items 14–38) that have not been checked.
+
+## Open items, checked 2026-12-15
+
+Every claim still marked "—" (no source), weakly sourced or unchecked was looked up in K1 and K24 (page text read through a summarising fetch; K1 to character 100000 plus the tail, K24 only to character 100000), in Altay's book (chapter 5) and in the Khalifa-related pages that a search returned. The Arabic text stays leading; nothing below changes a verdict, only the status of the source.
+
+**Confirmed in a primary source (Khalifa, K1 or K24)**
+
+| Claim | Where |
+|---|---|
+| F03, F04, F07 (96:1–5 has 19 words and 76 letters; sura 96 has 304 letters) | K1, as quoted. Our counts (20, 78, 288) differ; the source's method is the cause, not a miscopy |
+| F23a–c: ق 57 in sura 50 | K1 |
+| ق in verses numbered 19: 76 | K1 |
+| "God" verse-number sum 118123 | K1 |
+| 346199 = 19×19×959; salat 4674 = 19×246 (P10 source); 285 for Y.S. in sura 36 | K1 |
+| God in 57 of 85 un-initialed suras (item 5); 57 outside the initialed suras (item 4); 513 verses with "God" from sura 9 to 27 (item 6) | K24 |
+| The 29 initials' gematrical values + first sura numbers = 988 | K1 (see N09 below) |
+
+**Still without a source (not found in K1, K24 as read, Altay chapter 5 or two searches)**
+
+N02–N05 (letter counts of suras 9 and 107, and of 9:128–129), N06, N10, N11, N12, N13, N14, N15, N16, N17, N19, N22, N23, N24, N25, FX10, FX14, P01, P03, P06, SC01–SC03 as stated. These stay marked "—". They are probably from a source not read (the unread tail of K24, Khalifa's other appendices, or a forum post), or are the project's own.
+
+**Findings that change how a claim should be read**
+
+- **N09 (ص in the 29 initialed suras: 988).** K1's 988 is a different construction: the sum of the abjad values of the 14 initials plus the number of the first sura where each occurs. The letter-count version has no source found; treat N09 as possibly a conflation of the two until the origin is found.
+- **N18 (ي in sura 41: 285).** K1's 285 belongs to ي + س in sura 36. No sura 41 claim was found. This supports the earlier suspicion of a miscopy. The row stays "holds" as a count but is unsourced.
+- **N20.** K24 item 3 says "through the end of Sura 9", our row says up to 9:127. Needs a check against the page.
+- **N07 (ط 1273).** K1 table 6 gives a ط total for suras 20, 26–28 only (107); the Quran-wide 1273 rests on QT alone.
+- **N01 and F15.** K1 also states 9+…+27 = 342, which supports F15.
+
+**Not resolved by this pass**
+
+- K24 items 14–38 and the tail of K24 (after character 100000).
+- The last 20000 characters of K1 were read for 19-claims only, with no hits for the unsourced rows above.
+- Altay chapters 6–8 and Khalifa Appendices 2, 9, 19, 25, 26, 29 and 37.
+- Altay's site and Khalifa's pages were read through summaries, not the raw HTML (`masjidtucson.org` is blocked from the shell). Check any quotation on the page before printing it.
 
 ## Limits
 
