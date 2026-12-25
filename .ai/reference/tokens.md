@@ -1,15 +1,52 @@
 # Template Tokens Reference
 
-Throughout this template, the following placeholders are used. Replace them when implementing:
+There are two token sets.
 
-| Token | Replace With | Example |
-|-------|--------------|---------|
-| `The Quran` | Your application name | `BudgetTracker` |
-| `{Domain}` | Domain/bounded context name | `Budgets`, `Goals`, `Debts` |
-| `{Entity}` | Entity name (PascalCase) | `Budget`, `Goal`, `Debt` |
-| `{Entities}` | Entity plural (PascalCase) — used for DbSet names | `Budgets`, `Goals`, `Debts` |
-| `{entity}` | Entity name (lowercase) | `budget`, `goal`, `debt` |
-| `{entities}` | Entity plural (lowercase) | `budgets`, `goals`, `debts` |
+1. **Reference tokens** (below) are placeholders in the rules, skills and reference files. Replace them when implementing.
+2. **Scaffold tokens** are filled by `python .ai/scripts/scaffold-solution.py`. Their contract is in `.ai/reference/templates/solution/README.md`.
+
+The template ships no concrete business domain. Every example is expressed with tokens.
+
+## Reference Tokens
+
+| Token | Meaning | Example Usage |
+|-------|---------|---------------|
+| `The Quran - Analytics` | Your application name (PascalCase) | `The Quran - Analytics.Domains` |
+| `{Domain}` | Business domain, a concept word (bounded context). It is not a project name: the project is `Domains`. | `Features/{Entities}/` for the feature of a domain |
+| `{Entity}` | Aggregate root (PascalCase) | `Create{Entity}Command` |
+| `{Entities}` | Aggregate root plural (PascalCase). Used for DbSet names and the plural feature folder. | `dataContext.{Entities}`, `Features/{Entities}/` |
+| `{entity}` | Aggregate root (camelCase) | `{entity}Id` |
+| `{entities}` | Aggregate root plural (camelCase) | `/{entities}`, `{entities}` table |
+| `{ChildEntity}` | Child entity inside an aggregate (PascalCase) | `{Entity}With{ChildEntities}Response` |
+| `{ChildEntities}` | Child entity plural (PascalCase) | `dataContext.{ChildEntities}` |
+| `{childEntity}` | Child entity (camelCase) | `{childEntity}Id` |
+| `{childEntities}` | Child entity plural (camelCase) | `/{childEntities}` |
+
+## Scaffold Tokens
+
+These are rendered into the solution files. The full table, with defaults, is in `.ai/reference/templates/solution/README.md`.
+
+| Token | Meaning | Example |
+|-------|---------|---------|
+| `The Quran - Analytics` | Solution name, PascalCase | `Acme` |
+| `{applicationname}` | Lower-case name (schema, container and Aspire names) | `acme` |
+| `{ApplicationId}` | Application identifier of the MAUI head | `com.example.acme` |
+| `{Company}` | Company for `Directory.Build.props` | `Acme Corp` |
+| `{Entity}`, `{Entities}`, `{entity}`, `{entities}` | First sample entity, singular and plural, Pascal and camel case | `Item`, `Items`, `item`, `items` |
+| `{Provider}` | `SqlServer` or `Postgres` | `SqlServer` |
+| `{Year}`, `{Version}` | Build year and version stamp | `2026`, `2026.11121.11153` |
+| `{AppHostHttpsPort}`, `{ApiHttpsPort}`, `{WebHttpsPort}` | HTTPS launch profile ports | `44400`, `44401`, `44402` |
+| `{PackageVersions}` | Expanded into `PackageVersion` lines in `Directory.Packages.props` | (whole line only) |
+
+## Derived Forms
+
+Identifiers are composed from the tokens using the naming conventions:
+
+- `Create{Entity}Command`, `Update{Entity}Command`, `Delete{Entity}Command`
+- `Get{Entity}ByIdQuery`, `Get{Entities}ListQuery`
+- `{Entity}Id`, `{Entity}Status`, `{Entities}Endpoints`, `{Entity}CreatedEvent`
+- `The Quran - Analytics.{Project}` project names and the namespaces that follow their folders
+- `/{entities}` routes, `{entities}` tables, `{entity}Id` columns
 
 ## Special Files (Always in .ai/)
 
@@ -19,31 +56,24 @@ Throughout this template, the following placeholders are used. Replace them when
 
 ## Example Transformation
 
-- **Template:** `The Quran.Domain.{Domain}`
-- **Actual:** `BudgetTracker.Domain.Budgets`
+- **Template:** `The Quran - Analytics.Domains/Features/{Entities}/Commands/Create{Entity}/`
+- **After rendering with Acme, Item:** `Acme.Domains/Features/Items/Commands/CreateItem/`
 
 ## Namespace Examples
 
 ```csharp
 // Template format
-namespace The Quran.Domain.{Domain}.Features.{Entity}.Commands;
-namespace The Quran.Services.{Domain}.Endpoints;
-namespace The Quran.Entities.{Domain};
-
-// Actual implementation
-namespace BudgetTracker.Domain.Budgets.Features.Budget.Commands;
-namespace BudgetTracker.Services.Budgets.Endpoints;
-namespace BudgetTracker.Entities.Budgets;
+namespace The Quran - Analytics.Domains.Features.{Entities}.Commands.Create{Entity};
+namespace The Quran - Analytics.Services.Endpoints;
+namespace The Quran - Analytics.Entities;
+namespace The Quran - Analytics.Data.Abstractions;
 ```
 
 ## File Path Examples
 
 ```
 // Template paths
-src/The Quran.Domain.{Domain}/Features/{Entity}/Commands/Create{Entity}Command.cs
-src/The Quran.Services.{Domain}/Endpoints/{Entity}Endpoints.cs
-
-// Actual paths
-src/BudgetTracker.Domain.Budgets/Features/Budget/Commands/CreateBudgetCommand.cs
-src/BudgetTracker.Services.Budgets/Endpoints/BudgetEndpoints.cs
+src/The Quran - Analytics.Domains/Features/{Entities}/Commands/Create{Entity}/Create{Entity}Command.cs
+src/The Quran - Analytics.Services/Endpoints/{Entities}Endpoints.cs
+src/The Quran - Analytics.Data/Abstractions/IDataContext.cs
 ```
