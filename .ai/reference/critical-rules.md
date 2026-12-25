@@ -8,50 +8,53 @@ These are non-negotiable patterns that cause bugs if violated.
 
 ```csharp
 // CORRECT - Individual parameters
-public sealed record CreateDebtCommand(
-    Guid BudgetId,
+public sealed record Create{ChildEntity}Command(
+    Guid {Entity}Id,
+    Guid OwnerId, // from the validated token, never from the request
     string Description,
     decimal Amount
-) : ICommand<CreateDebtResponse>;
+) : ICommand<Create{ChildEntity}Response>;
 
 // WRONG - Passing model object
-public sealed record CreateDebtCommand(
-    Debt Debt
-) : ICommand<CreateDebtResponse>;
+public sealed record Create{ChildEntity}Command(
+    {ChildEntity} {childEntity}
+) : ICommand<Create{ChildEntity}Response>;
 ```
 
 ### Endpoint Construction
 
 ```csharp
 // CORRECT - Extract properties from model
-app.MapPost("/debts", async (Debt model, ICommandHandler handler) =>
+app.MapPost("/{childEntities}", async ({ChildEntity} model, ClaimsPrincipal user, ICommandHandler handler) =>
 {
-    var command = new CreateDebtCommand(model.BudgetId, model.Description, model.Amount);
+    var command = new Create{ChildEntity}Command(model.{Entity}Id, CallerOwnerId(user), model.Description, model.Amount);
     return await handler.HandleAsync(command);
 });
 
 // WRONG - Passing model directly
-var command = new CreateDebtCommand(model);
+var command = new Create{ChildEntity}Command(model);
 ```
 
 ## 2. Delete Operations: Use FirstOrDefaultAsync + Remove + SaveChangesAsync
 
 ```csharp
 // CORRECT
-var entity = await dataContext.Debts.FirstOrDefaultAsync(e => e.DebtId == command.DebtId, cancellationToken);
+var entity = await dataContext.{ChildEntities}.FirstOrDefaultAsync(
+    e => e.{ChildEntity}Id == command.{ChildEntity}Id && e.OwnerId == command.OwnerId,
+    cancellationToken);
 
 if (entity is null)
-    throw new InvalidOperationException($"Debt {command.DebtId} not found");
+    throw new ResourceNotFoundException("{ChildEntity} not found."); // also the answer for a row of another owner
 
-dataContext.Debts.Remove(entity);
+dataContext.{ChildEntities}.Remove(entity);
 var rowsAffected = await dataContext.SaveChangesAsync(cancellationToken);
 
 if (rowsAffected == 0)
-    throw new InvalidOperationException($"Failed to delete Debt {command.DebtId}");
+    throw new InvalidOperationException($"Failed to delete {ChildEntity} {command.{ChildEntity}Id}");
 
 // WRONG - These extension methods are NOT used
-await dataContext.DeleteItemByIdAsync<Debt, Guid>(id, cancellationToken);
-await dataContext.RemoveItemAsync<Debt, Guid>(id, cancellationToken);
+await dataContext.DeleteItemByIdAsync<{ChildEntity}, Guid>(id, cancellationToken);
+await dataContext.RemoveItemAsync<{ChildEntity}, Guid>(id, cancellationToken);
 ```
 
 ## 3. Query Parameters: Use Named Parameters
@@ -60,75 +63,86 @@ For optional filters, always use named parameters to avoid ambiguity.
 
 ```csharp
 // CORRECT - Named parameters prevent ambiguity
-var query = new GetDepositsTotalAmountQuery(GoalId: id);
-var query = new GetDepositsTotalAmountQuery(BudgetId: id);
+var query = new GetDepositsTotalAmountQuery(OwnerId: ownerId, {ChildEntity}Id: id);
+var query = new GetDepositsTotalAmountQuery(OwnerId: ownerId, {Entity}Id: id);
 
 // WRONG - Positional parameters are ambiguous
-var query = new GetDepositsTotalAmountQuery(id, true);
+var query = new GetDepositsTotalAmountQuery(ownerId, id, true);
 ```
 
 ## 4. Data Access: Use EF Core Primitives on DataContext
 
-**NO explicit Repository interfaces. NO extension methods like AddItemAsync/GetItemByIdAsync.** Use EF Core directly.
+**NO explicit Repository interfaces. NO extension methods like AddItemAsync/GetItemByIdAsync.** Use EF Core directly. Handlers depend on `IDataContext` (`The Quran - Analytics.Data/Abstractions/`), which exposes the same named DbSet properties.
+
+**Every lookup of owned data filters on the caller's owner.** The command or query carries `Guid OwnerId`, which the endpoint sets from the validated token. A row of another owner answers as a missing row. Full pattern: `.ai/patterns/cqrs-patterns.md`, Owner Scoping.
 
 ```csharp
 // CORRECT — Use named DbSet properties from DataContext for all operations
 // Create
-var entity = new Entities.Budgets.Budget { BudgetId = Guid.NewGuid(), ... };
-dataContext.Budgets.Add(entity);
+var entity = new Entities.{Entity} { {Entity}Id = Guid.NewGuid(), OwnerId = command.OwnerId, ... };
+dataContext.{Entities}.Add(entity);
 await dataContext.SaveChangesAsync(cancellationToken);
 
 // Read single
-var entity = await dataContext.Budgets.FirstOrDefaultAsync(e => e.BudgetId == id, cancellationToken);
-var model = /* map entity to Budget model */;
+var entity = await dataContext.{Entities}.FirstOrDefaultAsync(
+    e => e.{Entity}Id == query.{Entity}Id && e.OwnerId == query.OwnerId,
+    cancellationToken);
+var model = /* map entity to {Entity} model */;
 
 // Read list
-var models = await dataContext.Budgets
+var models = await dataContext.{Entities}
+    .Where(b => b.OwnerId == query.OwnerId)
     .OrderBy(b => b.Description)
-    .Select(b => /* map b to Budget model */)
+    .Select(b => /* map b to {Entity} model */)
     .ToListAsync(cancellationToken);
 
 // Update — no .Update() call needed; change tracker detects property mutations on tracked entities
-var entity = await dataContext.Budgets.FirstOrDefaultAsync(e => e.BudgetId == command.BudgetId, cancellationToken);
+var entity = await dataContext.{Entities}.FirstOrDefaultAsync(
+    e => e.{Entity}Id == command.{Entity}Id && e.OwnerId == command.OwnerId,
+    cancellationToken);
 entity.Description = command.Description;
 await dataContext.SaveChangesAsync(cancellationToken);
 
 // Delete
-var entity = await dataContext.Budgets.FirstOrDefaultAsync(e => e.BudgetId == command.BudgetId, cancellationToken);
-dataContext.Budgets.Remove(entity);
+var entity = await dataContext.{Entities}.FirstOrDefaultAsync(
+    e => e.{Entity}Id == command.{Entity}Id && e.OwnerId == command.OwnerId,
+    cancellationToken);
+dataContext.{Entities}.Remove(entity);
 await dataContext.SaveChangesAsync(cancellationToken);
 
 // WRONG - We don't use repositories
 await _repository.Add(model);
 
 // WRONG - We don't use these extension methods
-await dataContext.AddItemAsync<Budget, BudgetModel>(model, ct);
-await dataContext.GetItemByIdAsync<Budget, BudgetModel, Guid>(id, ct);
+await dataContext.AddItemAsync<{Entity}, {Entity}Model>(model, ct);
+await dataContext.GetItemByIdAsync<{Entity}, {Entity}Model, Guid>(id, ct);
 ```
 
 ## 5. Async: Always Include CancellationToken
 
 ```csharp
 // CORRECT
-public async Task<GetBudgetByIdResponse> HandleAsync(
-    GetBudgetByIdQuery query,
+public async Task<Get{Entity}ByIdResponse> HandleAsync(
+    Get{Entity}ByIdQuery query,
     CancellationToken cancellationToken = default)
 {
-    var entity = await dataContext.Budgets.FirstOrDefaultAsync(e => e.BudgetId == query.BudgetId, cancellationToken);
-    var budget = /* map entity to Budget model */;
-    return new GetBudgetByIdResponse(budget);
+    var entity = await dataContext.{Entities}.FirstOrDefaultAsync(
+        e => e.{Entity}Id == query.{Entity}Id && e.OwnerId == query.OwnerId,
+        cancellationToken);
+    var {entity} = /* map entity to {Entity} model */;
+    return new Get{Entity}ByIdResponse({entity});
 }
 
 // WRONG - Blocking on async
-public GetBudgetByIdResponse Handle(GetBudgetByIdQuery query)
+public Get{Entity}ByIdResponse Handle(Get{Entity}ByIdQuery query)
 {
-    var entity = dataContext.Budgets.FirstOrDefaultAsync(
-        e => e.BudgetId == query.BudgetId,
+    var entity = dataContext.{Entities}.FirstOrDefaultAsync(
+        e => e.{Entity}Id == query.{Entity}Id,
         CancellationToken.None).Result; // DEADLOCK RISK!
 }
 
 // WRONG - No CancellationToken
-public async Task<GetBudgetByIdResponse> HandleAsync(GetBudgetByIdQuery query)
+public async Task<Get{Entity}ByIdResponse> HandleAsync(Get{Entity}ByIdQuery query)
 {
     // Missing cancellation support
 }
@@ -140,17 +154,19 @@ Always convert to Models before returning from handlers. Responses wrap Models.
 
 ```csharp
 // CORRECT - Response wraps Model
-public async Task<GetBudgetByIdResponse> HandleAsync(...)
+public async Task<Get{Entity}ByIdResponse> HandleAsync(...)
 {
-    var entity = await dataContext.Budgets.FirstOrDefaultAsync(e => e.BudgetId == query.BudgetId, ct);
-    var budget = /* map entity to Budget model */;
-    return new GetBudgetByIdResponse(budget);
+    var entity = await dataContext.{Entities}.FirstOrDefaultAsync(
+        e => e.{Entity}Id == query.{Entity}Id && e.OwnerId == query.OwnerId,
+        ct);
+    var {entity} = /* map entity to {Entity} model */;
+    return new Get{Entity}ByIdResponse({entity});
 }
 
 // WRONG - Return domain entity directly
-public async Task<Entities.Budgets.Budget> HandleAsync(...)
+public async Task<Entities.{Entity}> HandleAsync(...)
 {
-    return await dataContext.Budgets.FirstOrDefaultAsync(e => e.BudgetId == id, ct);
+    return await dataContext.{Entities}.FirstOrDefaultAsync(e => e.{Entity}Id == id, ct);
 }
 ```
 
@@ -175,37 +191,46 @@ Every session MUST:
 
 ```csharp
 // CORRECT
-public sealed class CreateBudgetCommandHandler : ICommandHandler<...>
-public sealed class GetBudgetByIdQueryHandler : IQueryHandler<...>
+public sealed class Create{Entity}CommandHandler : ICommandHandler<...>
+public sealed class Get{Entity}ByIdQueryHandler : IQueryHandler<...>
 
 // WRONG - Missing suffix
-public sealed class CreateBudgetHandler : ICommandHandler<...>
-public sealed class GetBudgetByIdHandler : IQueryHandler<...>
+public sealed class Create{Entity}Handler : ICommandHandler<...>
+public sealed class Get{Entity}ByIdHandler : IQueryHandler<...>
 ```
 
 ## 10. File Organization: One Type Per File, Subfolder Per Operation
 
-```
-// CORRECT - Each operation gets its own subfolder with separate files
-Features/Budgets/
-  Commands/CreateBudget/
-    CreateBudgetCommand.cs
-    CreateBudgetCommandHandler.cs
-    CreateBudgetResponse.cs
-  Commands/UpdateBudget/
-    UpdateBudgetCommand.cs
-    UpdateBudgetCommandHandler.cs
-    UpdateBudgetResponse.cs
-  Queries/GetBudgetById/
-    GetBudgetByIdQuery.cs
-    GetBudgetByIdQueryHandler.cs
-    GetBudgetByIdResponse.cs
+**Every top-level type gets its own file.** A file contains exactly one class, record, struct, interface, or enum — never two, however small or closely related they are. A private nested type is part of its parent type, not a second top-level type.
 
-// WRONG - Flat folders or combined files
-Features/Budgets/Commands/
-  CreateBudgetCommand.cs      (command + response combined)
-  CreateBudgetHandler.cs
 ```
+// CORRECT - Plural feature folder, singular entity in operation names, one subfolder per operation
+The Quran - Analytics.Domains/Features/{Entities}/
+  Commands/Create{Entity}/
+    Create{Entity}Command.cs
+    Create{Entity}CommandHandler.cs
+    Create{Entity}Response.cs
+  Commands/Update{Entity}/
+    Update{Entity}Command.cs
+    Update{Entity}CommandHandler.cs
+    Update{Entity}Response.cs
+  Queries/Get{Entity}ById/
+    Get{Entity}ByIdQuery.cs
+    Get{Entity}ByIdQueryHandler.cs
+    Get{Entity}ByIdResponse.cs
+
+// WRONG - Singular feature folder, flat operation folders, or combined files
+The Quran - Analytics.Domains/Features/{Entity}/Commands/
+  Create{Entity}Command.cs      (command + response combined)
+  Create{Entity}Handler.cs      (also: no operation subfolder, and no Command suffix)
+
+// WRONG - two top-level types in one file, anywhere in the solution
+Create{Entity}Response.cs
+  public sealed record Create{Entity}Response(Guid {Entity}Id);
+  public sealed record Update{Entity}Response(bool Success);   // belongs in its own file
+```
+
+The feature folder is plural (`Features/{Entities}/`) and the namespace follows it (`Acme.Domains.Features.Items.Commands.CreateItem`), which keeps the feature apart from the `Item` entity type. The entity mapping `IEntityTypeConfiguration<T>` is a separate file beside the entity (`Item.cs` and `ItemConfiguration.cs` in `The Quran - Analytics.Entities`), not a nested type.
 
 ## 11. Enum Naming: Always Plural (except *Status)
 
@@ -251,52 +276,53 @@ public int StatusId { get; set; }
 
 ## 13. Common Project: Centralize Shared Types
 
-Every solution MUST include a `The Quran.Common` project. Shared types — especially enumerations — MUST live in Common, never scattered across domain/data projects where they create circular or cross-dependency issues.
+Every solution MUST include `The Quran - Analytics.Common` and `The Quran - Analytics.Resources`. `Common` references `Resources`. Every other project references `Common`, directly or transitively. Shared types, especially enumerations, MUST live in `Common`, never in a domain or data project where they create cross-dependencies.
 
-All projects MUST reference `The Quran.Common` either directly or transitively (e.g., Services → Domain → Common).
+`Common` folders: `Constants/` (`AspireNames`, `ConnectionStrings`, `DatabaseConstants`, `PagingLimits`, `RateLimits`), `Converters/`, `Enumerations/`, `Factories/`, `Models/` (`HttpClientSettings`). Resource strings live in `The Quran - Analytics.Resources` (`Properties/Resources.resx`, default namespace `The Quran - Analytics.Resources`).
 
 ```
 // CORRECT — Enum defined once in Common, consumed everywhere
-// The Quran.Common/Enums/PaymentStatus.cs
-public enum PaymentStatus { Pending, Succeeded, Failed }
+// The Quran - Analytics.Common/Enumerations/PaymentStatus.cs
+public enum PaymentStatus { Pending = 0, Succeeded = 1, Failed = 2 }
 
-// The Quran.Domain.Payments references Common
-// The Quran.Data references Domain (transitively gets Common)
-// The Quran.Services references Domain (transitively gets Common)
+// The Quran - Analytics.Entities, The Quran - Analytics.Models: reference Common
+// The Quran - Analytics.Data: references Entities (transitively Common)
+// The Quran - Analytics.Domains: references Entities, Models, Data.{Provider}
+// The Quran - Analytics.Services: references Domains, Models
 
-// WRONG — Enum defined in a domain project, forcing Data → Domain dependency for enums
-// The Quran.Domain.Payments/Enums/PaymentStatus.cs
+// WRONG — Enum defined in the Entities project, forcing Models or the heads to reference Entities to use it
+// The Quran - Analytics.Entities/Enumerations/{Entity}Status.cs
 
 // WRONG — Duplicate enum definitions across projects
-// The Quran.Domain.Payments: PaymentStatus
-// The Quran.Models.Payments: PaymentStatus  (duplicate)
+// The Quran - Analytics.Entities: {Entity}Status
+// The Quran - Analytics.Models: {Entity}Status  (duplicate)
 ```
 
 Other types that belong in Common: shared constants, common interfaces (e.g., `IEntity`, `IAuditable`), reusable value objects, and extension methods used across multiple projects.
 
 ## 14. Entities and Models: Never Reference Each Other
 
-An entity MUST never reference a model, and a model MUST never reference an entity. If both projects need the same type, that type belongs in `The Quran.Common`.
+An entity MUST never reference a model, and a model MUST never reference an entity. If both projects need the same type, that type belongs in `The Quran - Analytics.Common`.
 
 ```
 // CORRECT — Shared type extracted to Common
-// The Quran.Common/Enums/PaymentStatus.cs
-public enum PaymentStatus { Pending, Succeeded, Failed }
+// The Quran - Analytics.Common/Enumerations/PaymentStatus.cs
+public enum PaymentStatus { Pending = 0, Succeeded = 1, Failed = 2 }
 
-// The Quran.Entities.Payments/Payment.cs
+// The Quran - Analytics.Entities/Payment.cs
 public class Payment { public PaymentStatus Status { get; set; } }
 
-// The Quran.Models.Payments/PaymentModel.cs
-public sealed record PaymentModel(PaymentStatus Status);
+// The Quran - Analytics.Models/Payment.cs
+public sealed record Payment { public PaymentStatus Status { get; init; } }   // named after the concept (rule 28)
 
-// WRONG — Entity project references Models project for a shared enum
-// The Quran.Entities.Payments has a project reference to The Quran.Models.Payments
+// WRONG — Entities project references Models for a shared enum
+// The Quran - Analytics.Entities has a project reference to The Quran - Analytics.Models
 
-// WRONG — Model project references Entities project for a shared enum
-// The Quran.Models.Payments has a project reference to The Quran.Entities.Payments
+// WRONG — Models project references Entities for a shared enum
+// The Quran - Analytics.Models has a project reference to The Quran - Analytics.Entities
 ```
 
-A cross-reference between Entities and Models is the canary — it signals a type that should have been extracted to Common.
+A cross-reference between Entities and Models is the canary: it signals a type that should have been extracted to Common.
 
 ## 15. Plan Files: Always in `.ai/plans/`
 
@@ -330,10 +356,10 @@ All code writing, editing, and modification MUST be delegated to a specialized s
 
 | Task | Subagent |
 |------|----------|
-| Planning, architecture, design decisions | `architect` subagent (Sonnet) or main conversation (Pro) |
+| Planning, architecture, design decisions | `architect` subagent (Opus) or main conversation (Pro) |
 | Code exploration and search | `Explore` subagent |
 | .NET implementation (CQRS, API, Blazor, data access, builds) | `developer` subagent |
-| Unit/integration tests (MSTest, Moq, Reqnroll) | `tester` subagent |
+| Unit/integration tests (MSTest, Reqnroll) | `tester` subagent |
 | E2E/UI tests (Playwright, accessibility) | `ui-tester` subagent |
 | Visual design (color, typography, branding, tokens) | `designer` subagent |
 | UI components, layouts, styling | `ui-developer` subagent |
@@ -344,77 +370,75 @@ All agents are defined in `.ai/agents/` and hard-linked to `.claude/agents/` for
 
 ## 18. Endpoint Produces Metadata: Always Explicit
 
-Every API endpoint route MUST explicitly declare every status code it can return via `.Produces<T>()` or `.Produces(statusCode)`. Never rely on inference — OpenAPI/Swagger needs explicit metadata for accurate documentation.
+Every API endpoint route MUST explicitly declare every status code it can return, via `.Produces<T>()`, `.Produces(statusCode)` or `.ProducesValidationProblem()`. Never rely on inference: OpenAPI and the generated client need the metadata.
+
+A route group over owned data calls `RequireAuthorization()`, and each of its routes declares `.Produces(StatusCodes.Status401Unauthorized)` (`.ai/reference/templates/endpoint.cs.txt`). The scaffold's sample routes hold no owned data and declare no authorization of their own; the host's default authorization policy applies to them, and outside Development the host refuses to start without one (rule 23). Every route in the rate-limited group also declares `429`.
 
 ```csharp
-// CORRECT — All possible response types declared
-group.MapPost("", AddEntityAsync)
-    .Accepts<Entity>("application/json")
-    .Produces<Guid>(StatusCodes.Status201Created)        // Success
-    .Produces(StatusCodes.Status401Unauthorized)         // Auth failure
-    .ProducesValidationProblem();                         // Validation failure
+// CORRECT — the rendered Items endpoints (anonymous, rate limited)
+group.MapPost("", AddItemAsync)
+    .Accepts<Models.CreateItemRequest>("application/json")
+    .WithValidation<Models.CreateItemRequest>()
+    .Produces(StatusCodes.Status429TooManyRequests)     // rate limited
+    .Produces<Guid>(StatusCodes.Status201Created)       // success
+    .ProducesValidationProblem();                       // validation
 
-group.MapGet("{id}", GetEntityByIdAsync)
-    .Produces<Entity>(StatusCodes.Status200OK)           // Success
-    .Produces(StatusCodes.Status401Unauthorized)         // Auth failure
-    .Produces(StatusCodes.Status404NotFound);            // Not found
+group.MapGet("{id:guid}", GetItemByIdAsync)
+    .Produces(StatusCodes.Status429TooManyRequests)
+    .Produces<Models.Item>(StatusCodes.Status200OK)     // success
+    .Produces(StatusCodes.Status404NotFound);           // not found
 
-group.MapGet("", GetEntityListAsync)
-    .Produces<List<Entity>>(StatusCodes.Status200OK)     // Success
-    .Produces(StatusCodes.Status401Unauthorized);        // Auth failure
+group.MapDelete("{id:guid}", DeleteItemAsync)
+    .Produces(StatusCodes.Status429TooManyRequests)
+    .Produces(StatusCodes.Status204NoContent)           // success
+    .Produces(StatusCodes.Status404NotFound)            // not found
+    .ProducesValidationProblem();                       // refusal
 
-group.MapPut("", UpdateEntityAsync)
-    .Accepts<Entity>("application/json")
-    .Produces<bool>(StatusCodes.Status200OK)             // Success
-    .Produces(StatusCodes.Status401Unauthorized)         // Auth failure
-    .ProducesValidationProblem();                         // Validation failure
-
-group.MapDelete("{id}", RemoveEntityAsync)
-    .Produces(StatusCodes.Status204NoContent)            // Success
-    .Produces(StatusCodes.Status401Unauthorized)         // Auth failure
-    .Produces(StatusCodes.Status404NotFound);            // Not found
-
-// WRONG — Only error codes declared, success types omitted
-group.MapPost("", AddEntityAsync)
-    .Accepts<Entity>("application/json")
-    .Produces(StatusCodes.Status401Unauthorized)
+// WRONG — only error codes declared, success type omitted
+group.MapPost("", AddItemAsync)
+    .Accepts<Models.CreateItemRequest>("application/json")
     .ProducesValidationProblem();
 
-// WRONG — No produces metadata at all
-group.MapGet("{id}", GetEntityByIdAsync);
+// WRONG — no produces metadata at all
+group.MapGet("{id:guid}", GetItemByIdAsync);
 ```
 
 ## 19. API Projects: OpenAPI Document Generation in .csproj
 
-Every API project `.csproj` MUST include the MSBuild properties and package reference to generate the OpenAPI spec at build time.
+Every API project `.csproj` MUST write the OpenAPI document on Debug builds, so the Kiota client (rule 21) can be regenerated from it. The scaffold's `Service.Api` is the reference: the document is generated in Debug only, and Release builds are not affected by it.
 
 ```xml
-<!-- CORRECT — OpenAPI spec generated on every build -->
+<!-- CORRECT — Service.Api: the document is generated on Debug builds only -->
 <Project Sdk="Microsoft.NET.Sdk.Web">
 
   <PropertyGroup>
+    <OpenApiGenerateDocuments>false</OpenApiGenerateDocuments>
+    <OpenApiGenerateDocumentsOnBuild>false</OpenApiGenerateDocumentsOnBuild>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(Configuration)' == 'Debug'">
     <OpenApiDocumentsDirectory>../../openapi</OpenApiDocumentsDirectory>
     <OpenApiGenerateDocuments>true</OpenApiGenerateDocuments>
     <OpenApiGenerateDocumentsOnBuild>true</OpenApiGenerateDocumentsOnBuild>
-    <OpenApiGenerateEnvironment>Development</OpenApiGenerateEnvironment>
+    <OpenApiGenerationEnvironment>Development</OpenApiGenerationEnvironment>
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="Microsoft.Extensions.ApiDescription.Server">
+    <PackageReference Include="Microsoft.Extensions.ApiDescription.Server" Condition="'$(Configuration)' == 'Debug'">
       <PrivateAssets>all</PrivateAssets>
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
     </PackageReference>
   </ItemGroup>
 </Project>
 
-// WRONG — Missing OpenAPI generation configuration and package reference
+<!-- WRONG — Missing OpenAPI generation configuration and package reference -->
 <Project Sdk="Microsoft.NET.Sdk.Web">
   <!-- No OpenApiGenerateDocumentsOnBuild, no OpenApiDocumentsDirectory, -->
   <!-- no Microsoft.Extensions.ApiDescription.Server reference -->
 </Project>
 ```
 
-`OpenApiDocumentsDirectory` is relative to the project file — `../../openapi` puts the spec in a solution-level `openapi/` folder. The package reference uses `PrivateAssets=all` so it doesn't leak to downstream consumers.
+`OpenApiDocumentsDirectory` is relative to the project file: `../../openapi` puts the document in the solution-level `openapi/` folder. The package reference uses `PrivateAssets="all"` so it does not leak to downstream consumers.
 
 ## 20. OpenAPI: Document Transformer (Servers) + Schema Transformer (Types)
 
@@ -505,99 +529,119 @@ builder.Services.AddOpenApi();
 
 ## 21. API Clients: Kiota-Generated, Never Raw HttpClient
 
-Every API project MUST have a corresponding Kiota-generated client project. Never call an internal API with raw `HttpClient` — use the strongly-typed generated client instead.
+Every API has a Kiota-generated client project named `The Quran - Analytics.Clients` (no `.Api` or app suffix). Heads never call the API with a raw `HttpClient`. They use the typed client through the shared service in `The Quran - Analytics.App.Shared`.
 
 ```csharp
-// CORRECT — Strongly-typed Kiota client injected via constructor
-public sealed class GetEntityListQueryHandler(
-    ApiClient client
-) : IQueryHandler<GetEntityListQuery, GetEntityListResponse>
+// CORRECT — the generated ApiClient is injected into the App.Shared service, which maps the client models
+public sealed class The Quran - AnalyticsApiService(ApiClient client) : IThe Quran - AnalyticsApiService
 {
-    public async Task<GetEntityListResponse> HandleAsync(
-        GetEntityListQuery query,
-        CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<Item>> GetItemsAsync(CancellationToken cancellationToken = default)
     {
-        var result = await client.Entities.GetAsync(config =>
-        {
-            config.QueryParameters.Page = query.PageIndex;
-            config.QueryParameters.PageSize = query.PageSize;
-        }, cancellationToken);
-
-        return new GetEntityListResponse(
-            result?.Select(e => /* map to model */).ToList() ?? []);
+        var items = await client.Items.GetAsync(cancellationToken: cancellationToken);
+        return items?.Select(Map).ToList() ?? [];
     }
 }
 
-// WRONG — Raw HttpClient with magic strings
-public sealed class GetEntityListQueryHandler(
-    HttpClient httpClient
-) : IQueryHandler<...>
+// WRONG — raw HttpClient with magic strings and hand-written deserialisation
+public sealed class ItemsService(HttpClient httpClient)
 {
-    public async Task<...> HandleAsync(...)
+    public async Task<List<Item>?> GetItemsAsync()
     {
-        var response = await httpClient.GetAsync("/api/entities?page=1");
-        var json = await response.Content.ReadAsStringAsync();
-        var entities = JsonSerializer.Deserialize<List<Entity>>(json);
+        var json = await httpClient.GetStringAsync("/items");
+        return JsonSerializer.Deserialize<List<Item>>(json);
     }
 }
 ```
 
-The client project (`The Quran.Clients.Api` by default; `The Quran.Clients.{AppName}` for multi-app) must include:
-- `Microsoft.Kiota.Bundle` and `Microsoft.Extensions.Http` NuGet packages
-- A `ServiceCollectionExtensions` that registers the client in DI with auth provider and base URL
-- Kiota-generated source files (`Api/`, `Models/`, `ApiClient.cs`) are committed — they are the source code of the client project
+The client project:
+- References `Microsoft.Kiota.Bundle` and `Microsoft.Extensions.Http`.
+- References `The Quran - Analytics.Service.Api` with `ReferenceOutputAssembly="false"`. The reference orders the builds and adds no assembly dependency.
+- Sets `EnableDefaultCompileItems` to `false`. The compile list is built by the target `IncludeGeneratedApiClient`, which reads `Api/` with `Directory.GetFiles` before compilation. A wildcard item can hold a stale listing after regeneration.
+- Contains `Api/` as the generated source: `ApiClient.cs`, `Items/`, `Models/`. It is committed and never edited by hand. A regeneration overwrites it (`--clean-output`).
+- Has no DI extension class. Registration lives in `The Quran - Analytics.App.Shared/Extensions/HostApplicationBuilderExtensions.cs` as `AddThe Quran - AnalyticsApiServices`: named `HttpClient`, service discovery, the anonymous authentication provider and the scoped `ApiClient`.
 
-The API project `.csproj` must include an MSBuild `OpenAPI` target that runs `dotnet kiota generate` after every build, regenerating the client from the latest OpenAPI spec.
+Regeneration:
+- A Debug build of `The Quran - Analytics.Service.Api` writes `openapi/The Quran - Analytics.Service.Api.json` (rule 19). The target `OpenAPI` then runs `dotnet kiota generate` into `src/The Quran - Analytics.Clients/Api`.
+- The Kiota version is pinned in `.config/dotnet-tools.json` with `rollForward: false`.
+- Opt-out: `-p:The Quran - AnalyticsGenerateApiClient=false` skips regeneration. Use it in CI and in test runs that must not rewrite committed files. The API reads the property, so pass it on the top-level command line.
+- `kiota-lock.json` is written by the generator and is not shipped in the template. Once generated, it is committed with `Api/`.
 
-## 22. Input Validation: Data Annotations + Validation Filter
+Documented exception: the web head's health probe (`App.Web/HealthChecks/ApiHealthCheck.cs`) uses the named client from `IHttpClientFactory`, because it only checks reachability.
 
-Every POST/PUT route that accepts a body MUST include `.WithValidation<T>()` and `.ProducesValidationProblem()`. Request models MUST use Data Annotations.
+## 22. Input Validation: Data Annotations on Properties + Validation Filter
+
+Every POST/PUT route that accepts a body MUST include `.WithValidation<T>()` and `.ProducesValidationProblem()`. Request models are the `Models` request records (`Create{Entity}Request`, `Update{Entity}Request`), never entities. Their Data Annotations sit on properties, because a validator reads properties, not constructor parameters.
 
 ```csharp
-// CORRECT — Model with Data Annotations + validation filter on route
-public sealed record CreateEntity([Required, MaxLength(100)] string Name, [Range(1, 100)] int Value);
+// CORRECT — annotated, non-positional request record; the filter evaluates the annotations
+public sealed record CreateItemRequest
+{
+    [Required, MaxLength(100)]
+    public string Name { get; init; } = string.Empty;
 
-group.MapPost("", AddEntityAsync)
-    .Accepts<CreateEntity>("application/json")
-    .WithValidation<CreateEntity>()
+    [MaxLength(500)]
+    public string? Description { get; init; }
+}
+
+group.MapPost("", AddItemAsync)
+    .Accepts<Models.CreateItemRequest>("application/json")
+    .WithValidation<Models.CreateItemRequest>()
     .ProducesValidationProblem();
 
-// WRONG — No validation attributes, no filter
-public sealed record CreateEntity(string Name, int Value);
+// WRONG — positional record: attributes on constructor parameters are not checked
+public sealed record CreateItemRequest([Required, MaxLength(100)] string Name);
 
-group.MapPost("", AddEntityAsync)
-    .Accepts<CreateEntity>("application/json")
-    .ProducesValidationProblem(); // Declared but never executed
+// WRONG — no validation filter; the declared ProducesValidationProblem never runs
+group.MapPost("", AddItemAsync)
+    .Accepts<Models.CreateItemRequest>("application/json")
+    .ProducesValidationProblem();
 ```
 
-## 23. Rate Limiting and HTTPS Enforcement
+A missing or malformed body is answered 400 before the filter runs. Errors are grouped by member, so two errors on one member are reported together.
 
-Every API project MUST configure rate limiting and HTTPS redirection.
+## 23. API Security Defaults: Startup Guard, Rate Limiting, HTTPS and Migrations
+
+Every API host and web head applies these defaults. A deployment changes them through its own configuration. It never removes the guard, adds a fixed credential, or sets the anonymous switch in a shipped configuration file.
+
+- **Exposure.** The AppHost declares no external endpoints (`WithExternalHttpEndpoints()` is not used). The API and the web head bind to localhost. A deployment publishes them through its own ingress.
+- **Startup guard.** Outside Development the host refuses to start unless `AllowedHosts` lists the real host names (not empty, not `*`), and a default authorization policy with a usable authentication scheme is configured (`AuthorizationOptions.FallbackPolicy`) or `Security:AllowAnonymous` is `true`. The guard is `app.EnsureSecureStartup()`, called once after `builder.Build()`. The scaffold registers no authentication scheme and sets neither option.
+- **Pipeline order (API).** `UseTrustedForwardedHeaders`, `UseSecurityHeaders`, `UseExceptionHandler`, `UseHttpsRedirection`, `UseAuthentication`, `UseRateLimiter`, `UseAuthorization`, then the endpoints. A startup filter answers the health probes before this pipeline, so neither the host name check nor a default policy fails them. The web head uses `UseTrustedForwardedHeaders`, `UseSecurityHeaders`, `UseHttpsRedirection`, `UseSameOriginCircuits`, `UseRateLimiter`, `UseAuthentication`, `UseAuthorization`, then `UseAntiforgery`.
+- **Rate limiting.** One named policy, `RateLimits.Api` (`"api"`), is attached to every endpoint group with `RequireRateLimiting`. Each caller has a fixed window of 1000 requests per minute. A caller is its authenticated subject when there is one, and its remote IP address otherwise (IPv6 grouped by /64). A rejected request gets `429 Too Many Requests` with `Retry-After`. Forwarded headers are read only from the proxies in `ForwardedHeaders:KnownProxies` and `ForwardedHeaders:KnownNetworks`. The limiter lives in one process, so replicas each allow the full limit. The web head attaches `RateLimits.Web` (300 requests per minute per client address) to its pages, below the API limit, because its anonymous visitors share one API window.
+- **Migrations.** The API applies migrations at startup in Development only, with no flag. Elsewhere a deployment step runs a migration bundle under a schema-owner identity. The API connects with a data-only role (SELECT, INSERT, UPDATE, DELETE) and never receives the DDL credential.
+- **OpenAPI.** The document is mapped (`MapOpenApi`) in Development only. The Debug build still writes it, because it runs with the Development environment, and Kiota regeneration reads it from there.
+- **Lists.** A list endpoint returns one page: `page` (default 1) and `pageSize` (default `PagingLimits.DefaultPageSize`, 20). The server maximum is `PagingLimits.MaxPageSize` (100). The query handler applies the bounds, so the endpoint, the Kiota client and every head get the same limits.
 
 ```csharp
-// CORRECT — Rate limiter and HTTPS configured
-var builder = WebApplication.CreateBuilder(args);
-
-builder.Services.AddRateLimiter(options =>
-{
-    options.AddFixedWindowLimiter("api", config =>
-    {
-        config.PermitLimit = 1000;
-        config.Window = TimeSpan.FromMinutes(1);
-        config.QueueProcessingOrder = QueueProcessingOrder.OldestFirst;
-        config.QueueLimit = 0;
-    });
-});
+// CORRECT — Service.Api/Program.cs: guard and fixed middleware order
+builder.Services.AddAuthentication();
+builder.Services.AddAuthorization();
+builder.Services.AddApiRateLimiting();          // the "api" policy, partitioned per caller
 
 var app = builder.Build();
+app.EnsureSecureStartup();                      // refuses to start outside Development without host names and a default policy
 
+app.UseTrustedForwardedHeaders();
+app.UseSecurityHeaders();
+app.UseExceptionHandler();
+if (app.Environment.IsDevelopment())
+    app.MapOpenApi();
 app.UseHttpsRedirection();
+app.UseAuthentication();
 app.UseRateLimiter();
+app.UseAuthorization();
 
-app.Run();
+var group = app.MapGroup("/items")
+    .RequireRateLimiting(RateLimits.Api);       // the policy is attached to the route group
 
-// WRONG — No rate limiting, no HTTPS redirection
+if (app.Environment.IsDevelopment())
+    await DatabaseInitializer.InitializeAsync(app.Services);
+
+// WRONG — a limiter nobody attaches, a guard-less start, OpenAPI and DDL in every environment
+builder.Services.AddRateLimiter(options => options.AddFixedWindowLimiter("api", config => { }));
 var app = builder.Build();
+app.UseRateLimiter();                           // no route carries the policy: nothing is limited
+app.MapOpenApi();                               // published everywhere
+await DatabaseInitializer.InitializeAsync(app.Services);   // the API runs DDL in production
 app.Run();
 ```
 
@@ -627,6 +671,8 @@ public enum PaymentStatus
 
 Inserting a member in declaration order relabels every persisted row / flips every stored setting.
 
+The scaffold's JSON converter reads only defined members, by name or by number. An undefined value is refused with a `JsonException`, which the minimal API answers as 400, so a request cannot store a value the enum does not define.
+
 ## 25. Bound Breaking Package Ranges
 
 Pin known-incompatible transitive packages with an upper bound so the mismatch fails at restore instead of compile:
@@ -653,6 +699,132 @@ env:
   GOOGLE_PLAY_SA_JSON: '{ "type": "service_account", ... }'   # LEAK
 ```
 
+The scaffold's `.gitignore` ignores `.env` and `.env.*` files and key material (`*.pem`, `*.key`, `*.p8`, `*.p12`, `*.pfx`, `*.jks`, `*.keystore`, `*.mobileprovision`). Keep those entries when the ignore list changes.
+
+## 27. Interfaces: `Abstractions/` Folder, Highest Shared Project
+
+**Every interface lives in an `Abstractions/` folder, in the highest project that its consumers and its implementation already depend on.**
+
+```csharp
+// CORRECT — Domains (consumer) and Data.SqlServer (implementation) both reach Data, so IDataContext lives there
+// The Quran - Analytics.Data/Abstractions/IDataContext.cs
+namespace The Quran - Analytics.Data.Abstractions;
+
+public interface IDataContext
+{
+    DbSet<Item> Items { get; }
+    Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
+}
+
+// The Quran - Analytics.Data.SqlServer/DataContext.cs implements IDataContext
+// The Quran - Analytics.Domains handlers take IDataContext and never the concrete DataContext
+
+// WRONG — abstraction buried in the implementing project, forcing every consumer
+// to reference the implementation just to see the contract
+// The Quran - Analytics.Data.SqlServer/IDataContext.cs
+```
+
+Placement rules:
+
+1. **The abstraction belongs to the consumer side.** The implementing project depends on the interface, never the other way round.
+2. **Choose the highest project that both sides already reference**, directly or transitively. `IDataContext` sits in `Data`, not `Data.SqlServer`, because `Domains` and `Data.SqlServer` both reach `Data`.
+3. **Do not create a project or add a reference just to host one interface.** If no shared project exists, place it in the highest consumer project and invert the reference instead.
+4. **`The Quran - Analytics.Common` is not the automatic answer.** Only genuinely solution-wide contracts (`IEntity`, `IAuditable`) belong there. See rule 13.
+5. **Folder and namespace mirror each other**, relative to the project's RootNamespace: `Abstractions/`, optional grouping subfolder (`Abstractions/Services/`), namespace `The Quran - Analytics.Data.Abstractions` in `Data`, and `The Quran - Analytics.Abstractions.Services` in `App.Shared` (RootNamespace `The Quran - Analytics`).
+
+**Exception — implementation-only seams.** If an interface is used only inside a single implementation and never by a consumer, keep it beside that implementation instead of in an `Abstractions/` folder, and make it `internal` when the implementation and its callers are internal. A public interface reachable by external code never qualifies for this exception.
+
+## 28. Models: Never Use a `Dto` Suffix
+
+Models *are* DTOs — the suffix adds no information to the type name, the file name, or any reference to it. Name the model after the concept it carries.
+
+```csharp
+// CORRECT — type and file named after the concept
+// Models/{Entity}.cs
+public sealed record {Entity}(Guid {Entity}Id, string Description, decimal Amount);
+
+// WRONG — redundant suffix on type and file
+// Models/{Entity}Dto.cs
+public sealed record {Entity}Dto(Guid {Entity}Id, string Description, decimal Amount);
+
+// WRONG — the same redundancy under other spellings
+public sealed record {Entity}DTO(...);
+public sealed record {Entity}DtoModel(...);
+```
+
+`Response` and `Request` already state their role and are never `...Dto` either. The rule applies to every model type: entity projections, read models, view models, and API models.
+
+## 29. Package Versions: Central Management and NuGet Audit
+
+Every package version lives in `Directory.Packages.props` (`ManagePackageVersionsCentrally` is `true`). Project files reference packages without a `Version`. No project file, `Version` override or second props file sets a version.
+
+NuGet audit is a build gate: `NuGetAuditMode` is `all`, `NuGetAuditLevel` is `low`, and `NU1900` to `NU1905` are `WarningsAsErrors`. An audit that did not run cannot pass silently.
+
+```xml
+<!-- CORRECT — the version is owned by Directory.Packages.props -->
+<PackageVersion Include="Microsoft.EntityFrameworkCore.Sqlite" Version="11.0.0" />
+
+<!-- Project file: no version -->
+<PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" />
+
+<!-- WRONG — version in a project file -->
+<PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="11.0.0" />
+```
+
+Pre-release pins are listed in `.ai/project/tech-stack.md` with their reason. `global.json` allows pre-release SDKs for them. Remove each pin when a stable release exists.
+
+## 30. MAUI and Blazor Heads: Names and Sharing
+
+The UI projects use three names, and each sets `RootNamespace` to `The Quran - Analytics`:
+
+- `The Quran - Analytics.App`: the MAUI head.
+- `The Quran - Analytics.App.Shared`: the API service interface and implementation, the client registration (`AddThe Quran - AnalyticsApiServices`) and the settings models, shared by both heads.
+- `The Quran - Analytics.App.Web`: the Blazor head (plain Razor, no component library).
+
+Heads reference `App.Shared` and never reference `Clients` or use Kiota types. Shared behaviour goes into `App.Shared`. Head-specific UI stays in the head. The device store `The Quran - Analytics.Data.Sqlite` is referenced by the MAUI head only, and its types are named `Sqlite*`. No licence key, store identifier or signing identity appears in source (rule 26).
+
+## 31. Tests: Layering and Real-Provider Tests
+
+Test projects follow the layer they test: `The Quran - Analytics.Domains.Tests`, `The Quran - Analytics.Service.Tests`, `The Quran - Analytics.Data.{Provider}.Tests`, and optionally `The Quran - Analytics.AcceptanceTests` and `The Quran - Analytics.UI.Tests`. Test code uses MSTest only.
+
+- Handler tests run the real `DataContext` on the EF Core in-memory provider, through a per-test helper such as `TestDatabase`. They pass `NullLogger<T>.Instance` as the logger. They do not mock `DataContext`.
+- Provider behaviour (indexes, foreign keys, model configuration, the migrations history table) is tested in `Data.{Provider}.Tests`, against the provider itself.
+- Expected exceptions use `Assert.ThrowsExactly<T>` or `await Assert.ThrowsExactlyAsync<T>(...)`. `[ExpectedException]` is not used.
+- Moq is not referenced by the test projects. Add it only for a narrow external seam that a handler must not call.
+
+```csharp
+// CORRECT — the real provider, a NullLogger, and an exact exception type
+using var db = new TestDatabase();
+var handler = new DeleteItemCommandHandler(db.Context, NullLogger<DeleteItemCommandHandler>.Instance);
+await Assert.ThrowsExactlyAsync<ResourceNotFoundException>(() => handler.HandleAsync(command));
+
+// WRONG — mocked DataContext
+var dataContext = new Mock<DataContext>();
+
+// WRONG — expected-exception attribute
+[ExpectedException(typeof(ResourceNotFoundException))]
+```
+
+`Service.Tests` boots the real `Service.Api` through `WebApplicationFactory<Program>` and replaces the provider `DataContext` with the in-memory one.
+
+## 32. Refusals: Only a Domain Refusal Reaches the Caller
+
+A handler refuses an operation with a dedicated type, and an endpoint answers only that type's message. `ResourceNotFoundException` (answered 404) and `DomainRefusalException` (answered 400 with its message) both derive from `Exception`, not from `InvalidOperationException`. Any other exception, including an `InvalidOperationException` raised by a defect, reaches the host's exception handler. The host logs it and answers a generic 500 without its text.
+
+```csharp
+// CORRECT — the handler names the refusal; the endpoint catches the two domain types only
+throw new DomainRefusalException("The item could not be created.");     // in the handler
+
+catch (ResourceNotFoundException) { return TypedResults.NotFound(); }
+catch (DomainRefusalException exception) { return Refused(exception.Message); }
+
+// WRONG — a framework exception's text reaches the caller, and a defect looks like a refusal
+catch (InvalidOperationException exception) { return Refused(exception.Message); }
+
+// WRONG — a refusal raised as a framework exception
+throw new InvalidOperationException("The item could not be created.");
+```
+
 ## Quick Violation Checklist
 
 Before submitting code, verify you haven't violated these:
@@ -666,24 +838,33 @@ Before submitting code, verify you haven't violated these:
 - [ ] Domain entities never exposed directly (responses wrap Models)
 - [ ] Handlers named with `CommandHandler` / `QueryHandler` suffix
 - [ ] Each type in its own file, each operation in its own subfolder
+- [ ] No file declares more than one top-level type
+- [ ] Model names never carry a `Dto` suffix
 - [ ] Progress files in current solution's `.ai/` folder
 - [ ] Plan files saved to `.ai/plans/` (not `docs/plans/`)
 - [ ] Session context read first and updated last
-- [ ] Solution includes `The Quran.Common` project with all enumerations centralized
+- [ ] Solution includes `The Quran - Analytics.Common` and `The Quran - Analytics.Resources` projects with all enumerations centralized
 - [ ] Entities and models never reference each other (cross-reference = belongs in Common)
+- [ ] Interfaces live in an `Abstractions/` folder in the highest project both consumers and implementation already reference (implementation-only seams excepted)
 - [ ] Enum names are plural (except *Status suffix enums)
 - [ ] EF Core entity properties use enum types, not raw int
 - [ ] Code and design work delegated to specialized subagents (`architect`, `developer`, `designer`, `ui-developer`, `tester`, `ui-tester`, `reviewer`, `writer`) — not done in main conversation
 - [ ] All endpoint routes declare both success and error `.Produces()` metadata
-- [ ] Every API project `.csproj` includes `OpenApiGenerateDocumentsOnBuild`, `OpenApiDocumentsDirectory`, and `Microsoft.Extensions.ApiDescription.Server` package reference
+- [ ] Every API project `.csproj` writes the OpenAPI document on Debug builds (`OpenApiGenerateDocumentsOnBuild`, `OpenApiDocumentsDirectory`, and `Microsoft.Extensions.ApiDescription.Server` on Debug)
 - [ ] Every API project registers a document transformer (servers URL) and schema transformer (type mapping) in `AddOpenApi()`
 - [ ] Every API has a Kiota-generated client project — never use raw `HttpClient` to call an internal API
 - [ ] Kiota version pinned in `dotnet-tools.json` with `rollForward: false`
-- [ ] API project `.csproj` includes `OpenAPI` MSBuild target that runs `dotnet kiota generate` after every build
+- [ ] API project `.csproj` writes the OpenAPI document on Debug builds (rule 19) and runs the Kiota generation as a Debug-only target (rule 21)
 - [ ] Client project uses `Microsoft.Kiota.Bundle` and `Microsoft.Extensions.Http`
 - [ ] Generated client source (`Api/`, `Models/`, `ApiClient.cs`, `kiota-lock.json`) is committed
 - [ ] POST/PUT routes use `.WithValidation<T>()` with Data Annotations on request models
-- [ ] Rate limiting configured (`AddRateLimiter` + `UseRateLimiter`) and `UseHttpsRedirection` called
+- [ ] Rate limiter attached to every route group (`RequireRateLimiting(RateLimits.Api)`), `UseHttpsRedirection` called, and the startup guard (`EnsureSecureStartup`) called (rule 23)
+- [ ] Lists are paged with the server maximum (`PagingLimits`) (rule 23)
+- [ ] Handlers refuse with `DomainRefusalException` or `ResourceNotFoundException`; endpoints catch only those types (rule 32)
 - [ ] Persisted/serialized enums declare explicit `= 0, = 1, …` values with a "never renumber" comment
 - [ ] Known-incompatible transitive packages are upper-bounded in `Directory.Packages.props`
+- [ ] Package versions only in `Directory.Packages.props`; NuGet audit errors (NU1900-NU1905) kept on
+- [ ] Kiota `Api/` never edited by hand; the regeneration opt-out is used in CI and test runs
+- [ ] UI projects named `The Quran - Analytics.App`, `The Quran - Analytics.App.Shared`, `The Quran - Analytics.App.Web`; heads do not reference `Clients`
+- [ ] Tests follow the layer they test, use the real provider with `NullLogger`, and use `Assert.ThrowsExactly`; no mocked `DataContext`, no `[ExpectedException]`
 - [ ] No `.p8` keys, keystores, or service-account JSON in the repo or runbooks (reference secret variable names)

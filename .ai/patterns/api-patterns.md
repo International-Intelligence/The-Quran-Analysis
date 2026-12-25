@@ -10,36 +10,43 @@ Based on the reference implementation in `ISynergy.Service.Api/Endpoints/`.
 - **Explicit parameter binding** — `[FromServices]`, `[FromBody]`, `[FromRoute]`, `[FromQuery]` on all parameters
 - **Typed results** — return `Results<T1, T2>` with `TypedResults.*` factory methods
 - **Version set created inside** — each endpoint class creates its own `ApiVersionSet`
-- **Authentication schemes passed in** — via `params string[] authenticationSchemes`
+- **Authorization is set by the deployment** — the scaffold registers no authentication scheme; a deployment adds one and sets a default policy (`AuthorizationOptions.FallbackPolicy`) or the startup guard refuses to start outside Development
 
 ---
 
 ## Complete Endpoint Example
 
+The endpoints of one entity live in one class in the `The Quran - Analytics.Services` project, `Endpoints/{Entities}Endpoints.cs`. The class exposes one `Map{Entities}Endpoints` extension that the host calls once. Handlers are injected with `[FromServices]`, and each handler method returns `Results<...>` so the OpenAPI document and the code declare the same status codes.
+
 ```csharp
-// File: The Quran.Services.{Domain}/Endpoints/v1/{Entity}Endpoints.cs
-
-namespace The Quran.Services.{Domain}.Endpoints.v1;
-
+// File: The Quran - Analytics.Services/Endpoints/{Entities}Endpoints.cs
 using Asp.Versioning;
 using Asp.Versioning.Builder;
-using Microsoft.AspNetCore.Builder;
-using Microsoft.AspNetCore.Http;
+using ISynergy.Framework.CQRS.Abstractions.Commands;
+using ISynergy.Framework.CQRS.Queries;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.AspNetCore.Routing;
+using The Quran - Analytics.Common.Constants;
+using The Quran - Analytics.Domains;
+using The Quran - Analytics.Domains.Features.{Entities}.Commands.Create{Entity};
+using The Quran - Analytics.Domains.Features.{Entities}.Queries.Get{Entity}ById;
+
+namespace The Quran - Analytics.Services.Endpoints;
 
 /// <summary>
-/// Defines endpoints for {Entity} operations.
+/// Defines the endpoints for {entity} operations.
 /// </summary>
-public static class {Entity}Endpoints
+public static class {Entities}Endpoints
 {
+    /// <summary>The key a refusal is reported under in a validation problem.</summary>
+    private const string RefusalKey = "{Entity}";
+
     /// <summary>
-    /// Maps all {entity} endpoints to the application route builder.
+    /// Maps the {entity} endpoints to the application route builder.
     /// </summary>
-    public static void Map{Entity}Endpoints(
-        this IEndpointRouteBuilder app,
-        params string[] authenticationSchemes)
+    /// <param name="app">The route builder to map into.</param>
+    /// <returns>The same route builder, so calls can be chained.</returns>
+    public static IEndpointRouteBuilder Map{Entities}Endpoints(this IEndpointRouteBuilder app)
     {
         var version = app.NewApiVersionSet()
             .HasApiVersion(new ApiVersion(1, 0))
@@ -50,159 +57,109 @@ public static class {Entity}Endpoints
             .MapGroup("/{entities}")
             .WithDisplayName("{Entities}")
             .WithTags("{Entities}")
-            .WithGroupName("v1")
             .WithApiVersionSet(version)
-            .RequireAuthorization(options =>
-            {
-                options.RequireAuthenticatedUser();
-                options.AddAuthenticationSchemes(authenticationSchemes);
-            });
+            .RequireRateLimiting(RateLimits.Api);
 
-        // POST: Create
         group.MapPost("", Add{Entity}Async)
-            .WithSummary("Create a new {entity}")
-            .WithDescription("Creates a new {entity} with the provided details")
-            .Accepts<{Entity}>("application/json")
-            .WithValidation<{Entity}>()
+            .WithSummary("Create {entity}")
+            .WithDescription("Creates the {entity} from the provided details")
+            .Produces(StatusCodes.Status429TooManyRequests)
+            .Accepts<Models.Create{Entity}Request>("application/json")
+            .WithValidation<Models.Create{Entity}Request>()
             .Produces<Guid>(StatusCodes.Status201Created)
-            .Produces(StatusCodes.Status401Unauthorized)
             .ProducesValidationProblem();
 
-        // GET: Get by ID
-        group.MapGet("{id}", Get{Entity}ByIdAsync)
+        group.MapGet("{id:guid}", Get{Entity}ByIdAsync)
             .WithSummary("Get {entity} by ID")
             .WithDescription("Retrieves a specific {entity} by its unique identifier")
-            .Produces<{Entity}>(StatusCodes.Status200OK)
-            .Produces(StatusCodes.Status401Unauthorized)
+            .Produces(StatusCodes.Status429TooManyRequests)
+            .Produces<Models.{Entity}>(StatusCodes.Status200OK)
             .Produces(StatusCodes.Status404NotFound);
 
-        // GET: Get list
-        group.MapGet("", Get{Entity}ListAsync)
-            .WithSummary("Get all {entities}")
-            .WithDescription("Retrieves a paginated list of {entities}")
-            .Produces<List<{Entity}>>(StatusCodes.Status200OK)
-            .Produces(StatusCodes.Status401Unauthorized);
-
-        // PUT: Update
-        group.MapPut("", Update{Entity}Async)
-            .WithSummary("Update an existing {entity}")
-            .WithDescription("Updates an existing {entity} with the provided details")
-            .Accepts<{Entity}>("application/json")
-            .WithValidation<{Entity}>()
-            .Produces<bool>(StatusCodes.Status200OK)
-            .Produces(StatusCodes.Status401Unauthorized)
-            .ProducesValidationProblem();
-
-        // DELETE: Delete
-        group.MapDelete("{id}", Remove{Entity}Async)
-            .WithSummary("Delete a {entity}")
-            .WithDescription("Deletes a {entity} by its unique identifier")
-            .Produces(StatusCodes.Status204NoContent)
-            .Produces(StatusCodes.Status401Unauthorized)
-            .Produces(StatusCodes.Status404NotFound);
+        return app;
     }
 
-    #region {Entity} Methods
-
     /// <summary>
-    /// Creates a new {entity}.
+    /// Creates the {entity}.
     /// </summary>
-    public static async Task<Results<Created<Guid>, BadRequest>> Add{Entity}Async(
+    /// <param name="handler">The command handler.</param>
+    /// <param name="request">The request body.</param>
+    /// <param name="cancellationToken">Cancels the operation.</param>
+    /// <returns>201 with the new identifier, or a validation problem when the handler refuses the command.</returns>
+    public static async Task<Results<Created<Guid>, ValidationProblem>> Add{Entity}Async(
         [FromServices] ICommandHandler<Create{Entity}Command, Create{Entity}Response> handler,
-        [FromBody] {Entity} e,
+        [FromBody] Models.Create{Entity}Request request,
         CancellationToken cancellationToken = default)
     {
-        var command = new Create{Entity}Command(
-            e.Property1,
-            e.Property2,
-            e.Property3);
+        var command = new Create{Entity}Command(request.Name, request.Description);
 
-        var result = await handler.HandleAsync(command, cancellationToken);
-
-        return TypedResults.Created($"/{entities}/{result.{Entity}Id}", result.{Entity}Id);
+        try
+        {
+            var result = await handler.HandleAsync(command, cancellationToken);
+            return TypedResults.Created($"/{entities}/{result.{Entity}Id}", result.{Entity}Id);
+        }
+        catch (DomainRefusalException exception)
+        {
+            // Only a domain refusal reaches the caller, and only its caller-facing message.
+            return Refused(exception.Message);
+        }
     }
 
     /// <summary>
-    /// Retrieves a {entity} by its unique identifier.
+    /// Retrieves the {entity} with the given identifier.
     /// </summary>
-    public static async Task<Results<Ok<{Entity}>, NotFound>> Get{Entity}ByIdAsync(
+    /// <param name="handler">The query handler.</param>
+    /// <param name="id">The identifier of the {entity}.</param>
+    /// <param name="cancellationToken">Cancels the operation.</param>
+    /// <returns>200 with the {entity}, or 404 when it does not exist.</returns>
+    public static async Task<Results<Ok<Models.{Entity}>, NotFound>> Get{Entity}ByIdAsync(
         [FromServices] IQueryHandler<Get{Entity}ByIdQuery, Get{Entity}ByIdResponse> handler,
         [FromRoute] Guid id,
         CancellationToken cancellationToken = default)
     {
-        var query = new Get{Entity}ByIdQuery(id);
-        var result = await handler.HandleAsync(query, cancellationToken);
+        var response = await handler.HandleAsync(new Get{Entity}ByIdQuery(id), cancellationToken);
 
-        if (result.{Entity} is not null)
-            return TypedResults.Ok(result.{Entity});
+        if (response.{Entity} is null)
+            return TypedResults.NotFound();
 
-        return TypedResults.NotFound();
+        return TypedResults.Ok(response.{Entity});
     }
 
     /// <summary>
-    /// Retrieves a paginated list of {entities}.
+    /// Answers a refused command with the declared validation problem.
     /// </summary>
-    public static async Task<Ok<List<{Entity}>>> Get{Entity}ListAsync(
-        [FromServices] IQueryHandler<Get{Entity}ListQuery, Get{Entity}ListResponse> handler,
-        [FromQuery] int pageIndex = 0,
-        [FromQuery] int pageSize = GenericConstants.DefaultPageSize,
-        CancellationToken cancellationToken = default)
-    {
-        var query = new Get{Entity}ListQuery(pageIndex, pageSize);
-        var result = await handler.HandleAsync(query, cancellationToken);
-        return TypedResults.Ok(result.{Entities} ?? []);
-    }
-
-    /// <summary>
-    /// Updates an existing {entity}.
-    /// </summary>
-    public static async Task<Results<Ok<bool>, BadRequest>> Update{Entity}Async(
-        [FromServices] ICommandHandler<Update{Entity}Command, Update{Entity}Response> handler,
-        [FromBody] {Entity} e,
-        CancellationToken cancellationToken = default)
-    {
-        var command = new Update{Entity}Command(
-            e.{Entity}Id,
-            e.Property1,
-            e.Property2);
-
-        var result = await handler.HandleAsync(command, cancellationToken);
-
-        return TypedResults.Ok(result.Success);
-    }
-
-    /// <summary>
-    /// Deletes a {entity} by its unique identifier.
-    /// </summary>
-    public static async Task<Results<NoContent, NotFound>> Remove{Entity}Async(
-        [FromServices] ICommandHandler<Delete{Entity}Command, Delete{Entity}Response> handler,
-        [FromRoute] Guid id,
-        CancellationToken cancellationToken = default)
-    {
-        var command = new Delete{Entity}Command(id);
-        await handler.HandleAsync(command, cancellationToken);
-
-        return TypedResults.NoContent();
-    }
-
-    #endregion
+    /// <param name="reason">The caller-facing reason.</param>
+    /// <returns>A validation problem carrying the reason.</returns>
+    private static ValidationProblem Refused(string reason) =>
+        TypedResults.ValidationProblem(new Dictionary<string, string[]>
+        {
+            [RefusalKey] = [reason]
+        });
 }
 ```
 
----
+Rules this example follows:
+
+- **Catch only the two domain types.** `ResourceNotFoundException` is answered `TypedResults.NotFound()` (404). `DomainRefusalException` is answered as a validation problem (400) with its own message, because the handler wrote that message for the caller. Both derive from `Exception`, not `InvalidOperationException`. Any other exception, including an `InvalidOperationException` from a defect, is not caught: the host logs it and answers a generic 500 without its text. Never return `exception.Message` from a framework exception.
+- **Update and delete routes** follow the same shape: `Results<Ok<bool>, NotFound, ValidationProblem>` for update, `Results<NoContent, NotFound, ValidationProblem>` for delete. Bodies use `Accepts<T>` and `WithValidation<T>`.
+- **Declare every status code.** Each route lists 429 (rate limit), its success type, 404 where the target can be missing, and `ProducesValidationProblem()` where a body or a refusal can fail. See "Produces Metadata".
+- **Pass the request's values into the command.** The command takes individual parameters, never the request object.
+- **Thread the cancellation token.** The endpoint method takes `CancellationToken cancellationToken = default` and passes it to the handler.
 
 ## HTTP Method Patterns
 
 | Operation | HTTP Method | Route | Return Type | Status Codes |
 |-----------|-------------|-------|-------------|--------------|
-| **Create** | POST | `""` | `Results<Created<Guid>, BadRequest>` | 201, 400, 401 |
-| **Read Single** | GET | `"{id}"` | `Results<Ok<T>, NotFound>` | 200, 404, 401 |
-| **Read List** | GET | `""` | `Ok<List<T>>` | 200, 401 |
-| **Update** | PUT | `""` | `Results<Ok<bool>, BadRequest>` | 200, 400, 401 |
-| **Delete** | DELETE | `"{id}"` | `Results<NoContent, NotFound>` | 204, 404, 401 |
-| **Search** | GET | `"search"` | `Ok<List<T>>` | 200, 401 |
-| **Download** | GET | `"{id}/download"` | `Results<FileContentHttpResult, NotFound>` | 200, 404, 401 |
-| **Count** | GET | `"count"` | `Ok<int>` | 200, 401 |
+| **Create** | POST | `""` | `Results<Created<Guid>, ValidationProblem>` | 201, 400, 429 |
+| **Read Single** | GET | `"{id}"` | `Results<Ok<T>, NotFound>` | 200, 404, 429 |
+| **Read List** (one page) | GET | `""` | `Ok<TPage>` | 200, 400, 429 |
+| **Update** | PUT | `""` | `Results<Ok<bool>, NotFound, ValidationProblem>` | 200, 400, 404, 429 |
+| **Delete** | DELETE | `"{id}"` | `Results<NoContent, NotFound>` | 204, 404, 429 |
+| **Search** | GET | `"search"` | `Ok<TPage>` (paged, as Read List) | 200, 400, 429 |
+| **Download** | GET | `"{id}/download"` | `Results<FileContentHttpResult, NotFound>` | 200, 404, 429 |
+| **Count** | GET | `"count"` | `Ok<int>` | 200, 429 |
+
+Every route also declares its 429 (the `RateLimits.Api` policy). A `401` appears only on a route that requires authentication, which the scaffold's routes do not.
 
 ---
 
@@ -237,10 +194,10 @@ var group = app
 // CORRECT: Reference named static methods
 group.MapPost("", Add{Entity}Async)
     .WithSummary("Create a new {entity}")
-    .Accepts<{Entity}>("application/json")
-    .WithValidation<{Entity}>()
+    .Accepts<Models.Create{Entity}Request>("application/json")
+    .WithValidation<Models.Create{Entity}Request>()
     .Produces<Guid>(StatusCodes.Status201Created)
-    .Produces(StatusCodes.Status401Unauthorized)
+    .Produces(StatusCodes.Status429TooManyRequests)
     .ProducesValidationProblem();
 
 // WRONG: Inline lambda (do NOT use this pattern)
@@ -271,7 +228,7 @@ group.MapGet($"{nameof(SubEntity)}/{nameof(ParentEntity)}/{{id}}/list", GetSubEn
 // All parameters must use explicit binding attributes
 public static async Task<Results<Created<Guid>, BadRequest>> Add{Entity}Async(
     [FromServices] ICommandHandler<Create{Entity}Command, Create{Entity}Response> handler,
-    [FromBody] {Entity} e,
+    [FromBody] Models.Create{Entity}Request request,
     CancellationToken cancellationToken = default)
 ```
 
@@ -289,10 +246,20 @@ public static async Task<Results<Ok<{Entity}>, NotFound>> Get{Entity}ByIdAsync(
 ```csharp
 public static async Task<Ok<List<{Entity}>>> Get{Entity}ListAsync(
     [FromServices] IQueryHandler<Get{Entity}ListQuery, Get{Entity}ListResponse> handler,
-    [FromQuery] int pageIndex = 0,
-    [FromQuery] int pageSize = GenericConstants.DefaultPageSize,
+    [FromQuery] int page = 1,
+    [FromQuery] int pageSize = PagingLimits.DefaultPageSize,
     CancellationToken cancellationToken = default)
+{
+    // One page per call. The handler applies the same bounds, so every caller gets the same limits.
+    var query = new Get{Entities}ListQuery(Page: page, PageSize: pageSize);
+
+    var response = await handler.HandleAsync(query, cancellationToken);
+
+    return TypedResults.Ok(response.Page);
+}
 ```
+
+Every list route returns one page. `page` defaults to 1, `pageSize` defaults to `PagingLimits.DefaultPageSize` (20), and the server maximum is `PagingLimits.MaxPageSize` (100), defined in `The Quran - Analytics.Common/Constants/`. The query handler clamps both values (`Math.Max(1, query.Page)`, `Math.Clamp(query.PageSize, 1, PagingLimits.MaxPageSize)`) and pages in the query with `Skip` and `Take`. A list query that calls `ToListAsync` with no `Take` returns every row to any caller. Do not use `GenericConstants.MaxPageSize`; the paging bounds live in `PagingLimits` only.
 
 ### Multiple Service Injection
 
@@ -326,8 +293,8 @@ var command = new Create{Entity}Command(e);
 
 ```csharp
 // Named parameters for optional filters
-var query = new GetDepositsTotalAmountQuery(GoalId: id);
-var query = new GetDepositsTotalAmountQuery(BudgetId: id);
+var query = new GetDepositsTotalAmountQuery({ChildEntity}Id: id);
+var query = new GetDepositsTotalAmountQuery({Entity}Id: id);
 
 // Positional parameters for simple queries
 var query = new Get{Entity}ByIdQuery(id);
@@ -373,6 +340,8 @@ Task<Results<FileContentHttpResult, NotFound>>
 ---
 
 ## Authorization Patterns
+
+A route group over owned data calls `RequireAuthorization()` and passes the caller's owner from the validated token into each command and query (`.ai/patterns/cqrs-patterns.md`, Owner Scoping). The scaffold's sample routes hold no owned data, declare no authorization of their own, and no scheme is registered. A deployment adds a scheme and sets `AuthorizationOptions.FallbackPolicy` so every endpoint requires an identity by default. The snippets show the shape of that choice, not the shipped configuration.
 
 ### Group-Level Default Authorization
 
@@ -426,11 +395,31 @@ public static async Task<Results<Created<string>, UnauthorizedHttpResult>> Creat
 
 ### Anti-Forgery Protection
 
+For routes that accept cookie authentication. Minimal APIs have no built-in `ValidateAntiforgeryToken()`, so use a filter:
+
 ```csharp
+// Program.cs: the client sends the token in this header
+builder.Services.AddAntiforgery(options => options.HeaderName = "X-CSRF-TOKEN");
+
 group.MapPost("verify/accept", VerifyAcceptAsync)
     .RequireAuthorization(options => options.RequireAuthenticatedUser())
-    .ValidateAntiforgeryToken()
+    .ValidateAntiforgery()
     .WithSummary("Accept authorization");
+
+public static class AntiforgeryExtensions
+{
+    // UseAntiforgery and RequireAntiforgeryTokenAttribute reject a request only when the endpoint binds a form.
+    // This filter also covers JSON bodies and requests without a body.
+    public static RouteHandlerBuilder ValidateAntiforgery(this RouteHandlerBuilder builder) =>
+        builder.AddEndpointFilter(async (context, next) =>
+        {
+            var antiforgery = context.HttpContext.RequestServices.GetRequiredService<IAntiforgery>();
+            if (!await antiforgery.IsRequestValidAsync(context.HttpContext))
+                return TypedResults.BadRequest("Invalid antiforgery token");
+
+            return await next(context);
+        });
+}
 ```
 
 ### Input Validation (Data Annotations)
@@ -440,14 +429,14 @@ Use Data Annotations on request models and a reusable validation filter. Every P
 **Model with validation attributes:**
 
 ```csharp
-// File: The Quran.Models.{Domain}/{Entity}.cs
+// File: The Quran - Analytics.Models/Create{Entity}Request.cs
 
 using System.ComponentModel.DataAnnotations;
 
-public sealed record {Entity}
+public sealed record Create{Entity}Request
 {
     [Required, MaxLength(100)]
-    public string Property1 { get; init; }
+    public string Property1 { get; init; } = string.Empty;
 
     [Required, Range(1, 10000)]
     public int Property2 { get; init; }
@@ -457,10 +446,12 @@ public sealed record {Entity}
 }
 ```
 
+Declare the Data Annotations on properties. A positional record (`record Create{Entity}Request([Required] string Property1)`) puts the attributes on constructor parameters, and the validator does not check them.
+
 **Reusable validation filter:**
 
 ```csharp
-// File: The Quran.Service.Api/Extensions/ValidationExtensions.cs
+// File: The Quran - Analytics.Services/Extensions/ValidationExtensions.cs
 
 using System.ComponentModel.DataAnnotations;
 using Microsoft.AspNetCore.Http.HttpResults;
@@ -480,10 +471,17 @@ public static class ValidationExtensions
             var results = new List<ValidationResult>();
             if (!Validator.TryValidateObject(argument, new ValidationContext(argument), results, true))
             {
-                return TypedResults.ValidationProblem(
-                    results.ToDictionary(
-                        r => r.MemberNames.FirstOrDefault() ?? "Error",
-                        r => new[] { r.ErrorMessage! }));
+                // Group by member, so two errors on one member are reported together instead of throwing on a duplicate key.
+                var errors = results
+                    .SelectMany(result => result.MemberNames.DefaultIfEmpty(string.Empty)
+                        .Select(member => (Member: member, Message: result.ErrorMessage ?? "The value is not valid.")))
+                    .GroupBy(entry => entry.Member, StringComparer.Ordinal)
+                    .ToDictionary(
+                        group => group.Key,
+                        group => group.Select(entry => entry.Message).ToArray(),
+                        StringComparer.Ordinal);
+
+                return TypedResults.ValidationProblem(errors);
             }
 
             return await next(context);
@@ -498,8 +496,8 @@ public static class ValidationExtensions
 
 ```csharp
 group.MapPost("", Add{Entity}Async)
-    .Accepts<{Entity}>("application/json")
-    .WithValidation<{Entity}>()
+    .Accepts<Models.Create{Entity}Request>("application/json")
+    .WithValidation<Models.Create{Entity}Request>()
     .ProducesValidationProblem();
 ```
 
@@ -507,46 +505,49 @@ The filter runs before the endpoint. If validation fails, it returns a 400 with 
 
 ### Rate Limiting
 
-All API endpoints must be protected by rate limiting to prevent abuse and DoS:
+Every API route is protected by one named policy, `RateLimits.Api` (`"api"`), attached to the route group. The policy is partitioned per caller, so one caller cannot exhaust the limit of another:
+
+- A caller is its authenticated subject (`NameIdentifier` or `sub`) when the request carries one, and its remote IP address otherwise. An IPv6 address is grouped by its /64 prefix.
+- Each caller has a fixed window of 1000 requests per minute.
+- A rejected request gets `429 Too Many Requests` with a `Retry-After` header. Every route declares `.Produces(StatusCodes.Status429TooManyRequests)`.
+- Forwarded headers are read only from the proxies in `ForwardedHeaders:KnownProxies` and `ForwardedHeaders:KnownNetworks`. The limiter lives in one process, so replicas each allow the full limit.
 
 ```csharp
-// File: The Quran.Service.Api/Program.cs
-
-builder.Services.AddRateLimiter(options =>
-{
-    options.AddFixedWindowLimiter("api", config =>
-    {
-        config.PermitLimit = 1000;
-        config.Window = TimeSpan.FromMinutes(1);
-        config.QueueProcessingOrder = QueueProcessingOrder.OldestFirst;
-        config.QueueLimit = 0;
-    });
-});
-
-var app = builder.Build();
-
-app.UseRateLimiter();
+// File: The Quran - Analytics.Service.Api/Extensions/RateLimitingExtensions.cs
+// Registered by builder.Services.AddApiRateLimiting() in Program.cs.
+options.AddPolicy<string>(RateLimits.Api, static context =>
+    RateLimitPartition.GetFixedWindowLimiter(
+        ResolveCallerKey(context),
+        static _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = 1000,
+            Window = TimeSpan.FromMinutes(1),
+            QueueProcessingOrder = QueueProcessingOrder.OldestFirst,
+            QueueLimit = 0,
+        }));
 ```
 
-Per-route policy override when needed:
+Attach the policy to every group. Do not attach it to one route only, and do not use a bare `"api"` string:
 
 ```csharp
-group.MapPost("", Add{Entity}Async)
-    .RequireRateLimiting("api");
+var group = app.MapGroup("/{entities}")
+    .RequireRateLimiting(RateLimits.Api);
 ```
+
+The web head limits its pages and new circuits with its own policy, `RateLimits.Web` (300 requests per minute per client address). Actions inside an open circuit are not counted.
 
 ### CORS
 
 Cross-Origin Resource Sharing must be explicitly configured for web clients:
 
 ```csharp
-// File: The Quran.Service.Api/Program.cs
+// File: The Quran - Analytics.Service.Api/Program.cs
 
 builder.Services.AddCors(options =>
 {
     options.AddDefaultPolicy(policy =>
     {
-        policy.WithOrigins("https://The Quran.App.Api")
+        policy.WithOrigins("https://The Quran - Analytics.App.Api")
               .AllowAnyHeader()
               .AllowAnyMethod();
     });
@@ -560,32 +561,41 @@ app.UseCors();
 **Rules:**
 - Never use `.AllowAnyOrigin()` with `AllowCredentials()` — they're mutually exclusive
 - Always specify explicit origins; never use `AllowAnyOrigin()` in production
-- Call `UseCors()` after `UseRouting()` but before `UseAuthorization()` and `UseRateLimiter()`
+- Register CORS only when a browser calls the API directly. The generated sample does not register it
+- Call `UseCors()` after `UseHttpsRedirection()` and before `UseAuthentication()`, so preflight requests are answered before authentication
 
 ### Middleware Order
 
-The middleware pipeline in Program.cs must follow this order:
+The middleware pipeline in Program.cs follows this fixed order. Reordering it either lets unauthenticated calls past the policy or lets one caller's requests count against another's limit:
 
 ```csharp
 var app = builder.Build();
 
-app.UseHttpsRedirection();
-app.UseCors();
-app.UseRateLimiter();
-app.UseAuthentication();
-app.UseAuthorization();
+app.EnsureSecureStartup();                 // refuses to start outside Development without host names and a default policy
 
-app.Map{Entity}Endpoints("Bearer", "ApiKey");
+app.UseTrustedForwardedHeaders();
+app.UseSecurityHeaders();
+app.UseExceptionHandler();
+if (app.Environment.IsDevelopment())
+    app.MapOpenApi();                      // Development only
+app.UseHttpsRedirection();
+app.UseAuthentication();                   // identifies the caller
+app.UseRateLimiter();                      // partitions by that identity
+app.UseAuthorization();                    // decides
+
+app.Map{Entities}Endpoints();
 
 app.Run();
 ```
+
+A startup filter answers the health probes before this pipeline, so a default authorization policy can never fail them. Only add `UseCors()` (see above) between `UseHttpsRedirection()` and `UseAuthentication()` when a browser calls the API directly.
 
 ### HTTPS Enforcement
 
 HTTPS redirection is mandatory for all environments:
 
 ```csharp
-// File: The Quran.Service.Api/Program.cs
+// File: The Quran - Analytics.Service.Api/Program.cs
 
 var app = builder.Build();
 
@@ -606,39 +616,39 @@ Every route MUST declare all possible response types via `.Produces<T>()` or `.P
 group.MapPost("", Add{Entity}Async)
     .WithSummary("Create a new {entity}")                       // Short title
     .WithDescription("Creates a new {entity} with details")     // Detailed description
-    .Accepts<{Entity}>("application/json")                      // Expected input type
-    .WithValidation<{Entity}>()                                 // Data Annotations validation
+    .Accepts<Models.Create{Entity}Request>("application/json")  // Expected input type
+    .WithValidation<Models.Create{Entity}Request>()             // Data Annotations validation
     .Produces<Guid>(StatusCodes.Status201Created)               // Success (created)
-    .Produces(StatusCodes.Status401Unauthorized)                // Auth failure
+    .Produces(StatusCodes.Status429TooManyRequests)             // Rate limited
     .ProducesValidationProblem();                               // 400 with validation errors
 
 group.MapGet("{id}", Get{Entity}ByIdAsync)
     .WithSummary("Get {entity} by ID")
     .WithDescription("Retrieves a specific {entity} by its unique identifier")
     .Produces<{Entity}>(StatusCodes.Status200OK)                // Success
-    .Produces(StatusCodes.Status401Unauthorized)                // Auth failure
+    .Produces(StatusCodes.Status429TooManyRequests)             // Rate limited
     .Produces(StatusCodes.Status404NotFound);                   // Not found
 
 group.MapGet("", Get{Entity}ListAsync)
     .WithSummary("Get all {entities}")
     .WithDescription("Retrieves a paginated list of {entities}")
     .Produces<List<{Entity}>>(StatusCodes.Status200OK)          // Success
-    .Produces(StatusCodes.Status401Unauthorized);               // Auth failure
+    .Produces(StatusCodes.Status429TooManyRequests);            // Rate limited
 
 group.MapPut("", Update{Entity}Async)
     .WithSummary("Update an existing {entity}")
     .WithDescription("Updates an existing {entity} with the provided details")
-    .Accepts<{Entity}>("application/json")
-    .WithValidation<{Entity}>()
+    .Accepts<Models.Update{Entity}Request>("application/json")
+    .WithValidation<Models.Update{Entity}Request>()
     .Produces<bool>(StatusCodes.Status200OK)                    // Success
-    .Produces(StatusCodes.Status401Unauthorized)                // Auth failure
+    .Produces(StatusCodes.Status429TooManyRequests)             // Rate limited
     .ProducesValidationProblem();                               // 400 with validation errors
 
 group.MapDelete("{id}", Remove{Entity}Async)
     .WithSummary("Delete a {entity}")
     .WithDescription("Deletes a {entity} by its unique identifier")
     .Produces(StatusCodes.Status204NoContent)                   // Success (no content)
-    .Produces(StatusCodes.Status401Unauthorized)                // Auth failure
+    .Produces(StatusCodes.Status429TooManyRequests)             // Rate limited
     .Produces(StatusCodes.Status404NotFound);                   // Not found
 ```
 
@@ -646,55 +656,53 @@ group.MapDelete("{id}", Remove{Entity}Async)
 
 - **Every route** must explicitly declare every status code it can return, both success and failure
 - Use `.Produces<T>(statusCode)` for typed success responses (the `T` matches the return type's success branch)
-- Use `.Produces(statusCode)` for untyped responses (204, 401, 404, etc.)
+- Use `.Produces(statusCode)` for untyped responses (204, 404, 429, and 401 on authenticated routes only)
 - Use `.ProducesValidationProblem()` for automatic 400 validation error handling
 - Do NOT omit success codes — OpenAPI generators cannot infer them from `Results<T1, T2, ...>`
 
 ### Project Configuration for OpenAPI Document Generation
 
-Every API project `.csproj` must include the MSBuild properties and package reference to generate the OpenAPI spec at build time:
+The API project writes its OpenAPI document on a **Debug** build only. The Debug configuration sets the output directory, the generation switches, and the environment the generator runs under. The `Microsoft.Extensions.ApiDescription.Server` package is referenced for Debug too, with `PrivateAssets=all` so it does not leak to consumers:
 
 ```xml
-<!-- File: The Quran.Service.Api/The Quran.Service.Api.csproj -->
-
+<!-- File: The Quran - Analytics.Service.Api/The Quran - Analytics.Service.Api.csproj -->
 <Project Sdk="Microsoft.NET.Sdk.Web">
-
   <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <OpenApiGenerateDocuments>false</OpenApiGenerateDocuments>
+    <OpenApiGenerateDocumentsOnBuild>false</OpenApiGenerateDocumentsOnBuild>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(Configuration)' == 'Debug'">
     <OpenApiDocumentsDirectory>../../openapi</OpenApiDocumentsDirectory>
     <OpenApiGenerateDocuments>true</OpenApiGenerateDocuments>
     <OpenApiGenerateDocumentsOnBuild>true</OpenApiGenerateDocumentsOnBuild>
-    <OpenApiGenerateEnvironment>Development</OpenApiGenerateEnvironment>
+    <OpenApiGenerationEnvironment>Development</OpenApiGenerationEnvironment>
   </PropertyGroup>
 
-  <!-- ... other PropertyGroups and ItemGroups ... -->
-
   <ItemGroup>
-    <PackageReference Include="Microsoft.Extensions.ApiDescription.Server">
+    <PackageReference Include="Microsoft.AspNetCore.OpenApi" />
+    <PackageReference Include="Microsoft.Extensions.ApiDescription.Server" Condition="'$(Configuration)' == 'Debug'">
       <PrivateAssets>all</PrivateAssets>
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
     </PackageReference>
   </ItemGroup>
 
-  <!-- Generate Kiota client from OpenAPI spec on every build -->
-  <Target Name="OpenAPI" AfterTargets="Build">
-    <Exec Command="dotnet kiota generate -l CSharp --output ../The Quran.Clients.Api --namespace-name The Quran.Clients.Api --class-name ApiClient --exclude-backward-compatible --openapi ../../openapi/The Quran.Api.json" WorkingDirectory="$(ProjectDir)" />
-  </Target>
-
+  <!-- Kiota client regeneration follows the Debug build of this project; see "Kiota API Client Generation". -->
 </Project>
 ```
 
-- `OpenApiDocumentsDirectory` — relative path from the project file to the output directory (typically `../../openapi` for a solution layout)
-- `OpenApiGenerateDocumentsOnBuild` — ensures the spec stays in sync with every build
-- `Microsoft.Extensions.ApiDescription.Server` — the MSBuild-integrated generator; PrivateAssets prevents it from leaking to consumers
-- The generated `{ProjectName}.json` OpenAPI spec lands in the specified directory on every build
-- The `OpenAPI` MSBuild target — runs `dotnet kiota generate` after every build, regenerating the client from the latest spec
+- `OpenApiDocumentsDirectory` is relative to the project file. `../../openapi` writes the document into the solution-level `openapi/` folder, which Kiota reads.
+- `OpenApiGenerationEnvironment=Development` makes the generator run the pipeline in Development, so the API's Development-only configuration is in effect while it runs.
+- The Release configuration neither writes the document nor regenerates the client. A Release build of the API is the artifact that ships.
+- The API's `Program.cs` skips database initialization while the document is generated (it checks the command line for `GetDocument`), so generation never needs a reachable database.
 
 ### Document Transformer: Servers Entry
 
 Without a `servers` entry, the generated OpenAPI spec has no base URL — Kiota clients won't know where to send requests. Always add a document transformer that sets the server URL:
 
 ```csharp
-// File: The Quran.Service.Api/Program.cs
+// File: The Quran - Analytics.Service.Api/Program.cs
 
 builder.Services.AddOpenApi(options =>
 {
@@ -713,7 +721,7 @@ The URL uses the .NET Aspire service discovery short name — `https://api`. Asp
 **Without schema transformers, Kiota generates all model properties as `UntypedNode` instead of their actual types.** The default OpenAPI generation infers types incorrectly for many .NET primitives. Always add a schema transformer in `Program.cs` (or via `.AddOpenApi()`) that explicitly maps every .NET type to its correct JSON schema representation:
 
 ```csharp
-// File: The Quran.Service.Api/Program.cs
+// File: The Quran - Analytics.Service.Api/Program.cs
 
 builder.Services.AddOpenApi(options =>
 {
@@ -889,64 +897,43 @@ This transformer is non-negotiable — without it, the OpenAPI spec omits type i
 
 ## Kiota API Client Generation
 
-[Kiota](https://learn.microsoft.com/en-us/openapi/kiota/) generates strongly-typed API clients from the OpenAPI spec produced at build time. Every API project that exposes endpoints needs a corresponding client project so consumers get compile-time safety instead of raw `HttpClient` calls.
+Kiota turns the API's OpenAPI document into a strongly typed client. The heads call that client through an `IThe Quran - AnalyticsApiService` abstraction, so they never reference the generated types.
 
-### Naming Convention
+### Layout
 
-For a **single-app** project, the client is simply `The Quran.Clients.Api`:
-
-| Consuming App | | Kiota Client |
-|---------------|---|--------------|
-| `The Quran.App.Api` | → | `The Quran.Clients.Api` |
-
-For **multi-app** projects, each consuming app gets its own client by swapping `App` for `Clients`:
-
-| Consuming App | | Kiota Client |
-|---------------|---|--------------|
-| `The Quran.App.Business` | → | `The Quran.Clients.Business` |
-| `The Quran.App.Business.Web` | → | `The Quran.Clients.Business.Web` |
-| `The Quran.App.Business.Maui` | → | `The Quran.Clients.Business.Maui` |
-
-Pattern: `The Quran.Clients.Api` for single-app; `The Quran.Clients.{AppName}` for multi-app.
-
-### Solution Layout
+The generator writes one flat client project per solution, `The Quran - Analytics.Clients`. It is not named per consuming app. Its generated source is in `Api/`:
 
 ```
-solution/
-├── openapi/                                    # Generated OpenAPI specs
-│   └── The Quran.Service.Api.json
-├── src/
-│   ├── The Quran.Service.Api/          # API project (produces spec)
-│   │   └── The Quran.Service.Api.csproj
-│   ├── The Quran.App.Business/         # Consuming app (Blazor Server)
-│   ├── The Quran.App.Business.Web/     # Consuming app (WebAssembly)
-│   ├── The Quran.Clients.Api/          # Default client (single-app)
-│   │   ├── The Quran.Clients.Api.csproj
-│   │   ├── ApiClient.cs                        # Kiota-generated entry point
-│   │   ├── Api/                                # Kiota-generated request builders
-│   │   ├── Models/                             # Kiota-generated models
-│   │   └── kiota-lock.json                     # Generation lock file
-│   ├── The Quran.Clients.Business/     # Client for App.Business
-│   │   ├── The Quran.Clients.Business.csproj
-│   │   ├── ApiClient.cs
-│   │   ├── Api/
-│   │   ├── Models/
-│   │   └── kiota-lock.json
-│   └── The Quran.Clients.Business.Web/ # Client for App.Business.Web
-│       └── ...
+src/The Quran - Analytics.Clients/
+├── The Quran - Analytics.Clients.csproj
+└── Api/                              # Kiota output, committed
+    ├── ApiClient.cs                  # entry point (BaseRequestBuilder)
+    ├── {Entities}/                   # request builders, one folder per path segment
+    └── Models/                       # request and response models, enums
 ```
 
-### Client Project .csproj
+Kiota reads `openapi/The Quran - Analytics.Service.Api.json` at the solution root. The API project writes that document on a Debug build.
+
+### When the client regenerates
+
+Generation is a Debug-only development step. The API project's csproj carries a target that runs `dotnet kiota generate` after the Debug build, writing into `The Quran - Analytics.Clients/Api`. A Release build does not touch the committed client.
+
+- A fresh render compiles with no generator run, in Debug and in Release: the template ships the Kiota output for the sample entity.
+- A route change adds or removes generated files on the next Debug build of the API. The client compiles whatever is in `Api/` at that point.
+- Opt out with `-p:The Quran - AnalyticsGenerateApiClient=false` on the top-level build (CI, or a test run that must not rewrite committed files). The API project reads the option, so pass it on the command line of the build that runs.
+- Kiota is pinned as a local tool in `.config/dotnet-tools.json`. Restore it with `dotnet tool restore`.
+
+### Client project
+
+The client project references the API project as a build-order dependency only:
 
 ```xml
-<!-- File: The Quran.Clients.Api/The Quran.Clients.Api.csproj -->
-
 <Project Sdk="Microsoft.NET.Sdk">
-
   <PropertyGroup>
     <TargetFramework>net11.0</TargetFramework>
-    <Nullable>enable</Nullable>
-    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>The Quran - Analytics.Clients</RootNamespace>
+    <!-- The compile list is built at compile time by IncludeGeneratedApiClient below, never from the default glob. -->
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
   </PropertyGroup>
 
   <ItemGroup>
@@ -954,148 +941,62 @@ solution/
     <PackageReference Include="Microsoft.Kiota.Bundle" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- Build-order reference only: the client builds after the API's Debug build has regenerated Api/. -->
+    <ProjectReference Include="..\The Quran - Analytics.Service.Api\The Quran - Analytics.Service.Api.csproj" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+
+  <!-- Reads Api/ through a property function, not a wildcard item, so a file the generator added or removed is seen. -->
+  <Target Name="IncludeGeneratedApiClient" BeforeTargets="CoreCompile">
+    <ItemGroup>
+      <Compile Include="$([System.IO.Directory]::GetFiles('$(MSBuildProjectDirectory)/Api', '*.cs', System.IO.SearchOption.AllDirectories))" Condition="Exists('$(MSBuildProjectDirectory)/Api')" />
+    </ItemGroup>
+  </Target>
 </Project>
 ```
 
-### Setup: Install Kiota as a Local Tool
+- `EnableDefaultCompileItems=false` plus the target reads the compile list from disk at compile time. A wildcard item can come from MSBuild's file-enumeration cache, which may still list files a previous generation removed.
+- `ReferenceOutputAssembly="false"` adds no assembly dependency on the API. The client never needs the server types.
 
-From the solution root, create the tool manifest (if it doesn't exist) and install Kiota:
+### Registration
 
-```bash
-dotnet new tool-manifest          # Creates .config/dotnet-tools.json (skip if it exists)
-dotnet tool install Microsoft.OpenApi.Kiota
-```
-
-This pins the Kiota CLI version in `.config/dotnet-tools.json`:
-
-```json
-// File: .config/dotnet-tools.json
-{
-  "version": 1,
-  "isRoot": true,
-  "tools": {
-    "microsoft.openapi.kiota": {
-      "version": "1.31.1",
-      "commands": [
-        "kiota"
-      ],
-      "rollForward": false
-    }
-  }
-}
-```
-
-- `rollForward: false` — ensures the exact pinned version is used; no automatic upgrades
-- The manifest is **committed** to source control
-- Run `dotnet tool restore` to install the pinned version on a fresh checkout
-
-### Client Project Structure
-
-```
-The Quran.Clients.Api/
-├── The Quran.Clients.Api.csproj
-├── ApiClient.cs               # Kiota-generated entry point (BaseRequestBuilder)
-├── Api/                        # Kiota-generated request builders
-├── Models/                     # Kiota-generated models
-├── Extensions/                 # DI registration (hand-written)
-└── kiota-lock.json             # Generation lock file
-```
-
-### Client Registration in DI
+The client is registered in the shared UI layer (`The Quran - Analytics.App.Shared`, in its `HostApplicationBuilderExtensions`), not in the API. The shared layer chooses the base address and the authentication provider:
 
 ```csharp
-// File: The Quran.Clients.Api/Extensions/ServiceCollectionExtensions.cs
+builder.Services.AddSingleton<IAuthenticationProvider, AnonymousAuthenticationProvider>();
 
-namespace The Quran.Clients.Api.Extensions;
-
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Kiota.Abstractions.Authentication;
-using Microsoft.Kiota.Http.HttpClientLibrary;
-
-public static class ServiceCollectionExtensions
+builder.Services.AddScoped(serviceProvider =>
 {
-    public static IServiceCollection AddApiClient(
-        this IServiceCollection services,
-        string baseUrl)
+    var httpClientFactory = serviceProvider.GetRequiredService<IHttpClientFactory>();
+    var authenticationProvider = serviceProvider.GetRequiredService<IAuthenticationProvider>();
+    var requestAdapter = new HttpClientRequestAdapter(authenticationProvider, httpClient: httpClientFactory.CreateClient(HttpClientSettings.Name))
     {
-        services.AddSingleton<IAuthenticationProvider, AnonymousAuthenticationProvider>();
+        BaseUrl = baseAddress.TrimEnd('/'),
+    };
+    return new ApiClient(requestAdapter);
+});
 
-        services.AddHttpClient<ApiClient>(client =>
-        {
-            client.BaseAddress = new Uri(baseUrl);
-        });
-
-        services.AddScoped(sp =>
-        {
-            var httpClient = sp.GetRequiredService<IHttpClientFactory>()
-                .CreateClient(nameof(ApiClient));
-            var authProvider = sp.GetRequiredService<IAuthenticationProvider>();
-            var adapter = new HttpClientRequestAdapter(authProvider)
-            {
-                BaseUrl = httpClient.BaseAddress!.ToString()
-            };
-            return new ApiClient(adapter);
-        });
-
-        return services;
-    }
-}
+builder.Services.AddScoped<IThe Quran - AnalyticsApiService, The Quran - AnalyticsApiService>();
 ```
 
-### Authenticated Client Registration
-
-When the target API requires authentication (Bearer token, API key), use the appropriate auth provider:
+The API service wraps the client and maps the generated models to the application models, so the heads never see generated types:
 
 ```csharp
-// Bearer token (delegating user identity or client credentials)
-services.AddSingleton<IAuthenticationProvider>(sp =>
-    new BaseBearerTokenAuthenticationProvider(
-        new TokenProvider(token)));
-
-// API key (header-based)
-services.AddSingleton<IAuthenticationProvider>(
-    new ApiKeyAuthenticationProvider(
-        apiKey, "X-Api-Key", KeyLocation.Header));
-```
-
-### Using the Generated Client from a Handler
-
-```csharp
-// File: The Quran.Services.{CallerDomain}/Queries/Get{Entity}List/Get{Entity}ListQueryHandler.cs
-
-public sealed class Get{Entity}ListQueryHandler(
-    ApiClient client
-) : IQueryHandler<Get{Entity}ListQuery, Get{Entity}ListResponse>
+public sealed class The Quran - AnalyticsApiService(ApiClient client) : IThe Quran - AnalyticsApiService
 {
-    public async Task<Get{Entity}ListResponse> HandleAsync(
-        Get{Entity}ListQuery query,
-        CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<{Entity}>> Get{Entities}Async(CancellationToken cancellationToken = default)
     {
-        var result = await client.{Entities}.GetAsync(requestConfiguration =>
-        {
-            requestConfiguration.QueryParameters.Page = query.PageIndex;
-            requestConfiguration.QueryParameters.PageSize = query.PageSize;
-        }, cancellationToken);
-
-        return new Get{Entity}ListResponse(
-            result?.Select(e => /* map to model */).ToList() ?? []);
+        var items = await client.{Entities}.GetAsync(cancellationToken: cancellationToken);
+        return items?.Select(Map).ToList() ?? [];
     }
 }
 ```
 
-### Key Rules
+Handlers and heads depend on the abstraction, never on `ApiClient` directly.
 
-- **Default client** — `The Quran.Clients.Api` is the default for single-app projects
-- **Multi-app clients** — swap `App` for `Clients`: `The Quran.App.Business` → `The Quran.Clients.Business`
-- **Kiota version pinned in `dotnet-tools.json`** — `rollForward: false` ensures every developer and CI uses the exact same version
-- **Client generated via MSBuild target** — the API project's `.csproj` includes an `OpenAPI` target that runs `dotnet kiota generate` after every build
-- **Client source is committed** — `Api/`, `Models/`, `ApiClient.cs`, and `kiota-lock.json` are all committed as the client project's source code
-- **`Microsoft.Kiota.Bundle`** — single metapackage covering Abstractions, HttpClientLibrary, and all serializers
-- **Client registration is a consuming concern** — the client project owns its own `ServiceCollectionExtensions`
-- **Don't share request/response types from the API project** — Kiota generates its own models from the OpenAPI spec
-- **Always pass `cancellationToken`** — Kiota methods accept it as the last parameter
+### Schema types
 
----
+Kiota generates typed members only when the OpenAPI document carries types. The schema transformer in `Program.cs` (see "Schema Transformers") is what keeps `UntypedNode` out of the generated client, so it stays in the API.
 
 ## File Download Pattern
 
@@ -1104,7 +1005,7 @@ public sealed class Get{Entity}ListQueryHandler(
 group.MapGet($"{nameof(Document)}/{{id}}/download", Download{Entity}DocumentByIdAsync)
     .WithSummary("Download {entity} document")
     .Produces(StatusCodes.Status200OK)
-    .Produces(StatusCodes.Status401Unauthorized)
+    .Produces(StatusCodes.Status429TooManyRequests)
     .Produces(StatusCodes.Status404NotFound);
 
 // Handler method
@@ -1127,47 +1028,53 @@ public static async Task<Results<FileContentHttpResult, NotFound>> Download{Enti
 
 ## Endpoint Registration in Program.cs
 
-```csharp
-// File: The Quran.Service.Api/Program.cs
+The API host registers the handlers once and maps each entity's endpoints. There is no per-domain registration class: the Domains project exposes `WithThe Quran - AnalyticsDomainHandlers()`, and each endpoints class exposes its own `Map{Entities}Endpoints()`.
 
-using The Quran.Services.{Domain}.Endpoints.v1;
+```csharp
+// File: The Quran - Analytics.Service.Api/Program.cs
+using The Quran - Analytics.Data;
+using The Quran - Analytics.Data.Abstractions;
+using The Quran - Analytics.Data.Initializers;
+using The Quran - Analytics.Domains.Extensions;
+using The Quran - Analytics.Services.Endpoints;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// Register services
-builder.Services.With{Domain}Services();
+// CQRS: the handlers depend on IDataContext, which resolves to the provider DataContext.
+builder.Services
+    .AddScoped<IDataContext>(services => services.GetRequiredService<DataContext>())
+    .WithThe Quran - AnalyticsDomainHandlers();
+
+builder.Services.AddAuthentication();      // no scheme is scaffolded; a deployment adds one
+builder.Services.AddAuthorization();
+builder.Services.AddApiRateLimiting();
 
 var app = builder.Build();
+app.EnsureSecureStartup();
 
-// Map endpoints (authentication schemes passed here)
-app.Map{Entity}Endpoints("Bearer", "ApiKey");
+app.UseTrustedForwardedHeaders();
+app.UseSecurityHeaders();
+app.UseExceptionHandler();
+if (app.Environment.IsDevelopment())
+    app.MapOpenApi();                      // Development only
+
+app.UseHttpsRedirection();
+app.UseAuthentication();
+app.UseRateLimiter();
+app.UseAuthorization();
+
+app.Map{Entities}Endpoints();
+
+// Migrations run at startup in Development only. Elsewhere a deployment step runs the bundle under a schema-owner identity.
+if (app.Environment.IsDevelopment())
+    await DatabaseInitializer.InitializeAsync(app.Services);
 
 app.Run();
 ```
 
----
+The sample's `Program.cs` also wires telemetry, the provider `DataContext`, health checks, API versioning, and the OpenAPI transformers. Those sections of this file describe each one. The `DataContext` is registered by the provider project, not here.
 
-## Service Registration
-
-```csharp
-// File: The Quran.Services.{Domain}/Extensions/ServiceCollectionExtensions.cs
-
-namespace The Quran.Services.{Domain}.Extensions;
-
-using Microsoft.Extensions.DependencyInjection;
-
-public static class ServiceCollectionExtensions
-{
-    public static IServiceCollection With{Domain}Services(
-        this IServiceCollection services)
-    {
-        // Register domain handlers (CQRS)
-        services.With{Domain}DomainHandlers();
-
-        return services;
-    }
-}
-```
+`Program.Partial.cs` in the API project declares `public partial class Program`, so `WebApplicationFactory<Program>` in the service tests can reach the host.
 
 ---
 
@@ -1176,43 +1083,34 @@ public static class ServiceCollectionExtensions
 When a single domain has multiple entities, organize with `#region` blocks:
 
 ```csharp
-public static class BudgetEndpoints
+public static class {Entity}Endpoints
 {
-    public static void MapBudgetEndpoints(
-        this IEndpointRouteBuilder app,
-        params string[] authenticationSchemes)
+    public static void Map{Entity}Endpoints(
+        this IEndpointRouteBuilder app)
     {
         // ... version set and group setup ...
 
-        // Budget routes
-        group.MapPost("", AddBudgetAsync);
-        group.MapGet("{id}", GetBudgetByIdAsync);
-        group.MapPut("", UpdateBudgetAsync);
-        group.MapDelete("{id}", RemoveBudgetAsync);
+        // {Entity} routes
+        group.MapPost("", Add{Entity}Async);
+        group.MapGet("{id}", Get{Entity}ByIdAsync);
+        group.MapPut("", Update{Entity}Async);
+        group.MapDelete("{id}", Remove{Entity}Async);
 
-        // Debt sub-entity routes
-        group.MapPost($"{nameof(Debt)}", AddDebtAsync);
-        group.MapGet($"{nameof(Debt)}/{nameof(Budget)}/{{id}}/list", GetDebtsFromBudgetAsync);
-        group.MapPut($"{nameof(Debt)}", UpdateDebtAsync);
-        group.MapDelete($"{nameof(Debt)}/{{id}}", RemoveDebtAsync);
-
-        // Expense sub-entity routes
-        group.MapPost($"{nameof(Expense)}", AddExpenseAsync);
-        group.MapGet($"{nameof(Expense)}/{nameof(Budget)}/{{id}}/list", GetExpensesFromBudgetAsync);
+        // {ChildEntity} sub-entity routes
+        group.MapPost($"{nameof({ChildEntity})}", Add{ChildEntity}Async);
+        group.MapGet($"{nameof({ChildEntity})}/{nameof({Entity})}/{{id}}/list", Get{ChildEntities}From{Entity}Async);
+        group.MapPut($"{nameof({ChildEntity})}", Update{ChildEntity}Async);
+        group.MapDelete($"{nameof({ChildEntity})}/{{id}}", Remove{ChildEntity}Async);
     }
 
-    #region Budget Methods
-    public static async Task<Results<Created<Guid>, BadRequest>> AddBudgetAsync(...) { ... }
-    public static async Task<Results<Ok<Budget>, NotFound>> GetBudgetByIdAsync(...) { ... }
+    #region {Entity} Methods
+    public static async Task<Results<Created<Guid>, BadRequest>> Add{Entity}Async(...) { ... }
+    public static async Task<Results<Ok<{Entity}>, NotFound>> Get{Entity}ByIdAsync(...) { ... }
     #endregion
 
-    #region Debt Methods
-    public static async Task<Results<Created<Guid>, BadRequest>> AddDebtAsync(...) { ... }
-    public static async Task<Ok<List<Debt>>> GetDebtsFromBudgetAsync(...) { ... }
-    #endregion
-
-    #region Expense Methods
-    public static async Task<Results<Created<Guid>, BadRequest>> AddExpenseAsync(...) { ... }
+    #region {ChildEntity} Methods
+    public static async Task<Results<Created<Guid>, BadRequest>> Add{ChildEntity}Async(...) { ... }
+    public static async Task<Ok<List<{ChildEntity}>>> Get{ChildEntities}From{Entity}Async(...) { ... }
     #endregion
 }
 ```
@@ -1225,17 +1123,19 @@ public static class BudgetEndpoints
 2. **`[FromServices]` injection** — handler interfaces injected per method
 3. **`TypedResults.*`** — not `Results.*` (typed return values)
 4. **Individual command parameters** — never pass model objects to commands
-5. **Named query parameters** — use `GoalId: id` syntax for clarity
+5. **Named query parameters** — use `{ChildEntity}Id: id` syntax for clarity
 6. **Version set inside method** — not passed as parameter
-7. **`params string[] authenticationSchemes`** — auth schemes passed from Program.cs
+7. **No scheme in the scaffold** — the deployment adds authentication and a default policy; the startup guard enforces that outside Development
 8. **`.WithSummary()` + `.WithDescription()`** — not `.WithName()` + `.WithOpenApi()`
 9. **`.Accepts<T>("application/json")`** — for POST/PUT body types
 10. **`CancellationToken cancellationToken = default`** — on all async methods
 11. **`nameof()` for nested routes** — type-safe sub-entity route segments
 12. **`#region` blocks** — organize methods by entity type
 13. **Explicit `.Produces<T>()` on every route** — always declare both success and error response types; never rely on inference
-14. **OpenAPI document generation in `.csproj`** — every API project includes `OpenApiGenerateDocumentsOnBuild`, `OpenApiDocumentsDirectory`, and the `Microsoft.Extensions.ApiDescription.Server` package reference
+14. **OpenAPI document generation in `.csproj`** — the API project sets `OpenApiGenerateDocumentsOnBuild`, `OpenApiDocumentsDirectory` and the `Microsoft.Extensions.ApiDescription.Server` package reference. The Debug build writes the document under the Development environment; the running host maps it (`MapOpenApi`) in Development only
 15. **Document + schema transformers in `AddOpenApi()`** — always register a document transformer (servers URL) and a schema transformer (type mapping); missing either breaks Kiota client generation
-16. **Kiota client per application** — `The Quran.Clients.Api` by default; `The Quran.Clients.{AppName}` for multi-app; never use raw `HttpClient` to call an internal API
+16. **One Kiota client per solution** — the flat `The Quran - Analytics.Clients` project, regenerated on the API's Debug build; never use raw `HttpClient` to call an internal API
 17. **Data Annotations validation** — every POST/PUT route uses `.WithValidation<T>()` with `[Required]`, `[MaxLength]`, `[Range]` on request models
-18. **Rate limiting + CORS + HTTPS** — every API project configures `AddRateLimiter` + `UseCors` + `UseHttpsRedirection`
+18. **Rate limiting + HTTPS** — every API project registers the named `RateLimits.Api` policy (partitioned per caller), attaches it to every route group with `RequireRateLimiting`, and configures `UseHttpsRedirection`; add CORS only when a browser calls the API directly (the generated sample does not register it)
+19. **Startup guard and migrations** — outside Development the API refuses to start without a default authorization policy (`EnsureSecureStartup`); migrations run at startup in Development only, and a deployment step applies them elsewhere under a schema-owner identity (see `.ai/reference/critical-rules.md` rule 23)
+20. **Paged lists** — list endpoints take `page` and `pageSize`, bounded by `PagingLimits` (`DefaultPageSize` 20, `MaxPageSize` 100); never `GenericConstants.MaxPageSize`

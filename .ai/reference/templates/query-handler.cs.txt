@@ -1,50 +1,50 @@
 // =============================================================================
 // GET BY ID QUERY
+// Shape: the rendered Items sample (GetItemByIdQuery, GetItemByIdQueryHandler), plus owner scoping, which the sample does not have.
+// OwnerId is an individual parameter. The endpoint sets it from the validated token, never from the request.
+// The filter is part of the lookup, so a row of another owner answers as missing (404).
+// The handler projects straight to the model, so no entity leaves the handler.
 // =============================================================================
 
-// File: The Quran.Domain.{Domain}/Features/{Entity}/Queries/Get{Entity}ById/Get{Entity}ByIdQuery.cs
+// File: {ApplicationName}.Domains/Features/{Entities}/Queries/Get{Entity}ById/Get{Entity}ByIdQuery.cs
 
 using ISynergy.Framework.CQRS.Queries;
 
-namespace The Quran.Domain.{Domain}.Features.{Entity}.Queries.Get{Entity}ById;
+namespace {ApplicationName}.Domains.Features.{Entities}.Queries.Get{Entity}ById;
 
 /// <summary>
-/// Query to retrieve a {entity} by its identifier.
+/// Query to retrieve one {entity} by its identifier.
 /// </summary>
 /// <param name="{Entity}Id">The identifier of the {entity} to retrieve.</param>
-public sealed record Get{Entity}ByIdQuery(Guid {Entity}Id) : IQuery<Get{Entity}ByIdResponse>;
+/// <param name="OwnerId">The owner of the {entity}, set by the endpoint from the validated token.</param>
+public sealed record Get{Entity}ByIdQuery(Guid {Entity}Id, Guid OwnerId) : IQuery<Get{Entity}ByIdResponse>;
 
 
-// File: The Quran.Domain.{Domain}/Features/{Entity}/Queries/Get{Entity}ById/Get{Entity}ByIdResponse.cs
+// File: {ApplicationName}.Domains/Features/{Entities}/Queries/Get{Entity}ById/Get{Entity}ByIdResponse.cs
 
-using The Quran.Domain.{Domain}.Models;
-
-namespace The Quran.Domain.{Domain}.Features.{Entity}.Queries.Get{Entity}ById;
+namespace {ApplicationName}.Domains.Features.{Entities}.Queries.Get{Entity}ById;
 
 /// <summary>
-/// Response containing the requested {entity}.
+/// Response containing the requested {entity}, or null when it does not exist or belongs to another owner.
 /// </summary>
-/// <param name="{Entity}">The retrieved {entity}, or null if not found.</param>
-public sealed record Get{Entity}ByIdResponse({Entity}? {Entity});
+/// <param name="{Entity}">The {entity} model, or null.</param>
+public sealed record Get{Entity}ByIdResponse(Models.{Entity}? {Entity});
 
 
-// File: The Quran.Domain.{Domain}/Features/{Entity}/Queries/Get{Entity}ById/Get{Entity}ByIdQueryHandler.cs
+// File: {ApplicationName}.Domains/Features/{Entities}/Queries/Get{Entity}ById/Get{Entity}ByIdQueryHandler.cs
 
-using ISynergy.Data;
-using The Quran.Domain.{Domain}.Models;
+using {ApplicationName}.Data.Abstractions;
 using ISynergy.Framework.CQRS.Queries;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 
-namespace The Quran.Domain.{Domain}.Features.{Entity}.Queries.Get{Entity}ById;
+namespace {ApplicationName}.Domains.Features.{Entities}.Queries.Get{Entity}ById;
 
 /// <summary>
-/// Handles retrieving a {entity} by its identifier.
+/// Handles retrieving the {entity} by its identifier.
 /// </summary>
-/// <param name="dataContext">The data context for database operations.</param>
-/// <param name="logger">The logger for diagnostic information.</param>
 public sealed class Get{Entity}ByIdQueryHandler(
-    DataContext dataContext,
+    IDataContext dataContext,
     ILogger<Get{Entity}ByIdQueryHandler> logger)
     : IQueryHandler<Get{Entity}ByIdQuery, Get{Entity}ByIdResponse>
 {
@@ -53,17 +53,12 @@ public sealed class Get{Entity}ByIdQueryHandler(
         Get{Entity}ByIdQuery query,
         CancellationToken cancellationToken = default)
     {
-        logger.LogDebug("Retrieving {entityType} with id {entityId}", nameof({Entity}), query.{Entity}Id);
+        logger.LogDebug("Retrieving {Entity} {EntityId}", query.{Entity}Id);
 
-        var entity = await dataContext.{Entities}.FirstOrDefaultAsync(e => e.{Entity}Id == query.{Entity}Id, cancellationToken);
-
-        if (entity is null)
-        {
-            logger.LogDebug("{entityType} with id {entityId} not found", nameof({Entity}), query.{Entity}Id);
-            return new Get{Entity}ByIdResponse(null);
-        }
-
-        var model = /* map entity to {Entity} model */;
+        var model = await dataContext.{Entities}
+            .Where(e => e.{Entity}Id == query.{Entity}Id && e.OwnerId == query.OwnerId)
+            .Select(e => new Models.{Entity}(/* map e to the model constructor, property by property */))
+            .FirstOrDefaultAsync(cancellationToken);
 
         return new Get{Entity}ByIdResponse(model);
     }
@@ -71,51 +66,50 @@ public sealed class Get{Entity}ByIdQueryHandler(
 
 
 // =============================================================================
-// GET LIST QUERY
+// GET LIST QUERY (one page per call; a list is never returned unbounded)
 // =============================================================================
 
-// File: The Quran.Domain.{Domain}/Features/{Entity}/Queries/Get{Entities}List/Get{Entities}ListQuery.cs
+// File: {ApplicationName}.Domains/Features/{Entities}/Queries/Get{Entities}List/Get{Entities}ListQuery.cs
 
 using ISynergy.Framework.CQRS.Queries;
 
-namespace The Quran.Domain.{Domain}.Features.{Entity}.Queries.Get{Entities}List;
+namespace {ApplicationName}.Domains.Features.{Entities}.Queries.Get{Entities}List;
 
 /// <summary>
-/// Query to retrieve all {entities}.
+/// Query to retrieve one page of the caller's {entities}, ordered by name.
 /// </summary>
-public sealed record Get{Entities}ListQuery() : IQuery<Get{Entities}ListResponse>;
+/// <param name="OwnerId">The owner of the {entities}, set by the endpoint from the validated token.</param>
+/// <param name="Page">The one-based page number. A value below 1 is read as 1.</param>
+/// <param name="PageSize">The number of rows requested. A value above the server maximum is reduced to it.</param>
+public sealed record Get{Entities}ListQuery(Guid OwnerId, int Page, int PageSize) : IQuery<Get{Entities}ListResponse>;
 
 
-// File: The Quran.Domain.{Domain}/Features/{Entity}/Queries/Get{Entities}List/Get{Entities}ListResponse.cs
+// File: {ApplicationName}.Domains/Features/{Entities}/Queries/Get{Entities}List/Get{Entities}ListResponse.cs
 
-using The Quran.Domain.{Domain}.Models;
-
-namespace The Quran.Domain.{Domain}.Features.{Entity}.Queries.Get{Entities}List;
+namespace {ApplicationName}.Domains.Features.{Entities}.Queries.Get{Entities}List;
 
 /// <summary>
-/// Response containing the list of {entities}.
+/// Response containing one page of {entities}, with the paging values the server applied.
 /// </summary>
-/// <param name="{Entities}">The list of {entities}.</param>
-public sealed record Get{Entities}ListResponse(IReadOnlyList<{Entity}> {Entities});
+/// <param name="Page">The page of {entities}, as models.</param>
+public sealed record Get{Entities}ListResponse(Models.{Entity}Page Page);
 
 
-// File: The Quran.Domain.{Domain}/Features/{Entity}/Queries/Get{Entities}List/Get{Entities}ListQueryHandler.cs
+// File: {ApplicationName}.Domains/Features/{Entities}/Queries/Get{Entities}List/Get{Entities}ListQueryHandler.cs
 
-using ISynergy.Data;
-using The Quran.Domain.{Domain}.Models;
+using {ApplicationName}.Common.Constants;
+using {ApplicationName}.Data.Abstractions;
 using ISynergy.Framework.CQRS.Queries;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 
-namespace The Quran.Domain.{Domain}.Features.{Entity}.Queries.Get{Entities}List;
+namespace {ApplicationName}.Domains.Features.{Entities}.Queries.Get{Entities}List;
 
 /// <summary>
-/// Handles retrieving all {entities}.
+/// Handles retrieving one page of {entities}.
 /// </summary>
-/// <param name="dataContext">The data context for database operations.</param>
-/// <param name="logger">The logger for diagnostic information.</param>
 public sealed class Get{Entities}ListQueryHandler(
-    DataContext dataContext,
+    IDataContext dataContext,
     ILogger<Get{Entities}ListQueryHandler> logger)
     : IQueryHandler<Get{Entities}ListQuery, Get{Entities}ListResponse>
 {
@@ -124,15 +118,29 @@ public sealed class Get{Entities}ListQueryHandler(
         Get{Entities}ListQuery query,
         CancellationToken cancellationToken = default)
     {
-        logger.LogDebug("Retrieving all {entities}");
+        // The bounds are applied here, not only in the endpoint, so every caller gets the same limits.
+        var page = Math.Max(1, query.Page);
+        var pageSize = Math.Clamp(query.PageSize, 1, PagingLimits.MaxPageSize);
+        logger.LogDebug("Retrieving page {Page} of {entities} with {PageSize} rows", page, pageSize);
 
+        // The count is scoped too: an unfiltered total would reveal how many rows other owners have.
+        var totalCount = await dataContext.{Entities}.CountAsync(e => e.OwnerId == query.OwnerId, cancellationToken);
+
+        // Skip takes an int. A page past the end of the data gives an empty list, never an overflow.
+        var skip = (int)Math.Min((long)(page - 1) * pageSize, int.MaxValue);
+
+        // Name, then identifier: rows with equal names keep the same order on every page.
         var models = await dataContext.{Entities}
-            .OrderBy(e => e.Description)
-            .Select(e => /* map e to {Entity} model */)
+            .Where(e => e.OwnerId == query.OwnerId)
+            .OrderBy(e => e.Name)
+            .ThenBy(e => e.{Entity}Id)
+            .Skip(skip)
+            .Take(pageSize)
+            .Select(e => new Models.{Entity}(/* map e to the model constructor, property by property */))
             .ToListAsync(cancellationToken);
 
-        logger.LogDebug("Retrieved {Count} {entities}", models.Count);
+        logger.LogDebug("Retrieved {Count} of {Total} {entities}", models.Count, totalCount);
 
-        return new Get{Entities}ListResponse(models);
+        return new Get{Entities}ListResponse(new Models.{Entity}Page(models, page, pageSize, totalCount));
     }
 }

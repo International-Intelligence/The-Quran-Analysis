@@ -36,11 +36,11 @@ Complete patterns for implementing Command Query Responsibility Segregation.
 
 ## File Organization
 
-Each operation gets its own subfolder with three separate files:
+Each operation gets its own subfolder with three separate files. Slices live in the flat `The Quran - Analytics.Domains` project; models, entities and enumerations live in their own projects:
 
 ```
-src/The Quran.Domain.{Domain}/
-  Features/{Entity}/
+src/The Quran - Analytics.Domains/
+  Features/{Entities}/
     Commands/
       Create{Entity}/
         Create{Entity}Command.cs
@@ -63,10 +63,14 @@ src/The Quran.Domain.{Domain}/
         Get{Entities}ListQuery.cs
         Get{Entities}ListQueryHandler.cs
         Get{Entities}ListResponse.cs
-  Models/
-    {Entity}.cs                    (positional record)
   Extensions/
-    ServiceCollectionExtensions.cs
+    ServiceCollectionExtensions.cs  (WithThe Quran - AnalyticsDomainHandlers)
+  ResourceNotFoundException.cs     (signals a missing target; endpoints answer 404)
+  DomainRefusalException.cs        (signals a refusal the caller may read; endpoints answer 400 with its message)
+
+src/The Quran - Analytics.Models/       (read models and request bodies, one type per file)
+src/The Quran - Analytics.Entities/     (EF Core entities and their configurations)
+src/The Quran - Analytics.Common/Enumerations/  (shared enums)
 ```
 
 ---
@@ -79,9 +83,10 @@ src/The Quran.Domain.{Domain}/
 // File: Create{Entity}Command.cs
 using ISynergy.Framework.CQRS.Commands;
 
-namespace The Quran.Domain.{Domain}.Features.{Entity}.Commands.Create{Entity};
+namespace The Quran - Analytics.Domains.Features.{Entities}.Commands.Create{Entity};
 
 public sealed record Create{Entity}Command(
+    Guid OwnerId,
     string Description,
     DateTimeOffset StartingDate,
     DateTimeOffset EndingDate) : ICommand<Create{Entity}Response>;
@@ -89,7 +94,7 @@ public sealed record Create{Entity}Command(
 
 ```csharp
 // File: Create{Entity}Response.cs
-namespace The Quran.Domain.{Domain}.Features.{Entity}.Commands.Create{Entity};
+namespace The Quran - Analytics.Domains.Features.{Entities}.Commands.Create{Entity};
 
 public sealed record Create{Entity}Response(Guid {Entity}Id);
 ```
@@ -100,10 +105,11 @@ public sealed record Create{Entity}Response(Guid {Entity}Id);
 // File: Update{Entity}Command.cs
 using ISynergy.Framework.CQRS.Commands;
 
-namespace The Quran.Domain.{Domain}.Features.{Entity}.Commands.Update{Entity};
+namespace The Quran - Analytics.Domains.Features.{Entities}.Commands.Update{Entity};
 
 public sealed record Update{Entity}Command(
     Guid {Entity}Id,
+    Guid OwnerId,
     string Description,
     DateTimeOffset StartingDate,
     DateTimeOffset EndingDate) : ICommand<Update{Entity}Response>;
@@ -111,7 +117,7 @@ public sealed record Update{Entity}Command(
 
 ```csharp
 // File: Update{Entity}Response.cs
-namespace The Quran.Domain.{Domain}.Features.{Entity}.Commands.Update{Entity};
+namespace The Quran - Analytics.Domains.Features.{Entities}.Commands.Update{Entity};
 
 public sealed record Update{Entity}Response(bool Success);
 ```
@@ -122,14 +128,14 @@ public sealed record Update{Entity}Response(bool Success);
 // File: Delete{Entity}Command.cs
 using ISynergy.Framework.CQRS.Commands;
 
-namespace The Quran.Domain.{Domain}.Features.{Entity}.Commands.Delete{Entity};
+namespace The Quran - Analytics.Domains.Features.{Entities}.Commands.Delete{Entity};
 
-public sealed record Delete{Entity}Command(Guid {Entity}Id) : ICommand<Delete{Entity}Response>;
+public sealed record Delete{Entity}Command(Guid {Entity}Id, Guid OwnerId) : ICommand<Delete{Entity}Response>;
 ```
 
 ```csharp
 // File: Delete{Entity}Response.cs
-namespace The Quran.Domain.{Domain}.Features.{Entity}.Commands.Delete{Entity};
+namespace The Quran - Analytics.Domains.Features.{Entities}.Commands.Delete{Entity};
 
 public sealed record Delete{Entity}Response(bool Success);
 ```
@@ -144,16 +150,16 @@ public sealed record Delete{Entity}Response(bool Success);
 // File: Get{Entity}ByIdQuery.cs
 using ISynergy.Framework.CQRS.Queries;
 
-namespace The Quran.Domain.{Domain}.Features.{Entity}.Queries.Get{Entity}ById;
+namespace The Quran - Analytics.Domains.Features.{Entities}.Queries.Get{Entity}ById;
 
-public sealed record Get{Entity}ByIdQuery(Guid {Entity}Id) : IQuery<Get{Entity}ByIdResponse>;
+public sealed record Get{Entity}ByIdQuery(Guid {Entity}Id, Guid OwnerId) : IQuery<Get{Entity}ByIdResponse>;
 ```
 
 ```csharp
 // File: Get{Entity}ByIdResponse.cs
-using The Quran.Domain.{Domain}.Models;
+using The Quran - Analytics.Models;
 
-namespace The Quran.Domain.{Domain}.Features.{Entity}.Queries.Get{Entity}ById;
+namespace The Quran - Analytics.Domains.Features.{Entities}.Queries.Get{Entity}ById;
 
 public sealed record Get{Entity}ByIdResponse({Entity}? {Entity});
 ```
@@ -164,39 +170,65 @@ public sealed record Get{Entity}ByIdResponse({Entity}? {Entity});
 // File: Get{Entities}ListQuery.cs
 using ISynergy.Framework.CQRS.Queries;
 
-namespace The Quran.Domain.{Domain}.Features.{Entity}.Queries.Get{Entities}List;
+namespace The Quran - Analytics.Domains.Features.{Entities}.Queries.Get{Entities}List;
 
-public sealed record Get{Entities}ListQuery() : IQuery<Get{Entities}ListResponse>;
+public sealed record Get{Entities}ListQuery(Guid OwnerId, int Page, int PageSize) : IQuery<Get{Entities}ListResponse>;
 ```
 
 ```csharp
 // File: Get{Entities}ListResponse.cs
-using The Quran.Domain.{Domain}.Models;
+using The Quran - Analytics.Models;
 
-namespace The Quran.Domain.{Domain}.Features.{Entity}.Queries.Get{Entities}List;
+namespace The Quran - Analytics.Domains.Features.{Entities}.Queries.Get{Entities}List;
 
-public sealed record Get{Entities}ListResponse(IReadOnlyList<{Entity}> {Entities});
+public sealed record Get{Entities}ListResponse(Models.{Entity}Page Page);
 ```
 
 ### Query with Optional Filters
 
 ```csharp
 public sealed record GetDepositsTotalAmountQuery(
-    Guid? GoalId = null,
-    Guid? BudgetId = null,
+    Guid OwnerId,
+    Guid? {ChildEntity}Id = null,
+    Guid? {Entity}Id = null,
     DateTimeOffset? StartDate = null,
     DateTimeOffset? EndDate = null
 ) : IQuery<decimal>;
 
 // Usage with named parameters
-var query = new GetDepositsTotalAmountQuery(GoalId: id);
-var query = new GetDepositsTotalAmountQuery(BudgetId: id);
-var query = new GetDepositsTotalAmountQuery(StartDate: start, EndDate: end);
+var query = new GetDepositsTotalAmountQuery(OwnerId: ownerId, {ChildEntity}Id: id);
+var query = new GetDepositsTotalAmountQuery(OwnerId: ownerId, {Entity}Id: id);
+var query = new GetDepositsTotalAmountQuery(OwnerId: ownerId, StartDate: start, EndDate: end);
+```
+
+---
+
+## Owner Scoping
+
+Authentication proves who the caller is, not which rows they may touch. Every operation on owned data is scoped to the caller's owner: the tenant or, for a per-user resource, the user id.
+
+- **The owner is an individual parameter** (`Guid OwnerId`) on every command and query. The endpoint sets it from the validated token (`CallerOwnerId(user)`, see `.ai/reference/templates/endpoint.cs.txt`). It is never read from the body, the query string or the route.
+- **The filter is part of the lookup**, not a check after the row is loaded.
+- **A foreign row answers as a missing row:** null from a query, 404 from a route for a command. The caller cannot tell the two apart, so identifiers cannot be probed.
+- **Every route group requires authentication** (`RequireAuthorization()`).
+
+```csharp
+var entity = await dataContext.{Entities}.FirstOrDefaultAsync(
+    e => e.{Entity}Id == command.{Entity}Id && e.OwnerId == command.OwnerId,
+    cancellationToken);
 ```
 
 ---
 
 ## Handler Patterns
+
+Handlers raise three kinds of failure, and they are kept apart (rule 32 in `.ai/reference/critical-rules.md`):
+
+- **Missing target, or a row of another owner:** `throw new ResourceNotFoundException("{Entity} not found.")`. The endpoint answers 404.
+- **Refusal the caller may read:** `throw new DomainRefusalException("...")`, with a message written for the caller. The endpoint answers 400 with that message.
+- **Defect** (for example, an insert that affects no rows): `throw new InvalidOperationException(...)`. No endpoint catches it. The host logs it and answers a generic 500 without its text.
+
+Never raise a refusal as `InvalidOperationException`, and never return an exception's message from an endpoint unless it is a `DomainRefusalException`.
 
 ### Create Handler
 
@@ -206,10 +238,10 @@ using ISynergy.Data;
 using ISynergy.Framework.CQRS.Abstractions.Commands;
 using Microsoft.Extensions.Logging;
 
-namespace The Quran.Domain.{Domain}.Features.{Entity}.Commands.Create{Entity};
+namespace The Quran - Analytics.Domains.Features.{Entities}.Commands.Create{Entity};
 
 public sealed class Create{Entity}CommandHandler(
-    DataContext dataContext,
+    IDataContext dataContext,
     ILogger<Create{Entity}CommandHandler> logger)
     : ICommandHandler<Create{Entity}Command, Create{Entity}Response>
 {
@@ -219,9 +251,10 @@ public sealed class Create{Entity}CommandHandler(
     {
         logger.LogInformation("Creating {entity} with description {Description}", command.Description);
 
-        var entity = new Entities.{Domain}.{Entity}
+        var entity = new Entities.{Entity}
         {
             {Entity}Id = Guid.NewGuid(),
+            OwnerId = command.OwnerId,
             Description = command.Description,
             StartingDate = command.StartingDate,
             EndingDate = command.EndingDate
@@ -250,10 +283,10 @@ using ISynergy.Data;
 using ISynergy.Framework.CQRS.Abstractions.Commands;
 using Microsoft.Extensions.Logging;
 
-namespace The Quran.Domain.{Domain}.Features.{Entity}.Commands.Update{Entity};
+namespace The Quran - Analytics.Domains.Features.{Entities}.Commands.Update{Entity};
 
 public sealed class Update{Entity}CommandHandler(
-    DataContext dataContext,
+    IDataContext dataContext,
     ILogger<Update{Entity}CommandHandler> logger)
     : ICommandHandler<Update{Entity}Command, Update{Entity}Response>
 {
@@ -263,28 +296,25 @@ public sealed class Update{Entity}CommandHandler(
     {
         logger.LogInformation("Updating {entity} {Id}", command.{Entity}Id);
 
-        var entity = await dataContext.{Entities}.FirstOrDefaultAsync(e => e.{Entity}Id == command.{Entity}Id, cancellationToken);
+        var entity = await dataContext.{Entities}.FirstOrDefaultAsync(
+            e => e.{Entity}Id == command.{Entity}Id && e.OwnerId == command.OwnerId,
+            cancellationToken);
 
         if (entity is null)
         {
             logger.LogWarning("{Entity} {Id} not found", command.{Entity}Id);
-            throw new InvalidOperationException("{Entity} " + command.{Entity}Id + " not found");
+            throw new ResourceNotFoundException("{Entity} not found.");
         }
 
         entity.Description = command.Description;
         entity.StartingDate = command.StartingDate;
         entity.EndingDate = command.EndingDate;
 
-        var rowsAffected = await dataContext.SaveChangesAsync(cancellationToken);
+        // Zero rows on an unchanged entity is success, so the row count is not checked
+        await dataContext.SaveChangesAsync(cancellationToken);
 
-        if (rowsAffected > 0)
-        {
-            logger.LogInformation("Successfully updated {entity} {Id}", command.{Entity}Id);
-            return new Update{Entity}Response(true);
-        }
-
-        logger.LogWarning("{Entity} {Id} not found or no changes made", command.{Entity}Id);
-        throw new InvalidOperationException("{Entity} not found or no changes made");
+        logger.LogInformation("Successfully updated {entity} {Id}", command.{Entity}Id);
+        return new Update{Entity}Response(true);
     }
 }
 ```
@@ -298,10 +328,10 @@ using ISynergy.Framework.CQRS.Abstractions.Commands;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 
-namespace The Quran.Domain.{Domain}.Features.{Entity}.Commands.Delete{Entity};
+namespace The Quran - Analytics.Domains.Features.{Entities}.Commands.Delete{Entity};
 
 public sealed class Delete{Entity}CommandHandler(
-    DataContext dataContext,
+    IDataContext dataContext,
     ILogger<Delete{Entity}CommandHandler> logger)
     : ICommandHandler<Delete{Entity}Command, Delete{Entity}Response>
 {
@@ -309,12 +339,14 @@ public sealed class Delete{Entity}CommandHandler(
         Delete{Entity}Command command,
         CancellationToken cancellationToken = default)
     {
-        var entity = await dataContext.{Entities}.FirstOrDefaultAsync(e => e.{Entity}Id == command.{Entity}Id, cancellationToken);
+        var entity = await dataContext.{Entities}.FirstOrDefaultAsync(
+            e => e.{Entity}Id == command.{Entity}Id && e.OwnerId == command.OwnerId,
+            cancellationToken);
 
         if (entity is null)
         {
             logger.LogWarning("{Entity} {Id} not found", command.{Entity}Id);
-            throw new InvalidOperationException($"{{Entity}} {command.{Entity}Id} not found");
+            throw new ResourceNotFoundException("{Entity} not found.");
         }
 
         dataContext.{Entities}.Remove(entity);
@@ -327,7 +359,7 @@ public sealed class Delete{Entity}CommandHandler(
         }
 
         logger.LogWarning("Failed to delete {entity} {Id} - no rows affected", command.{Entity}Id);
-        throw new InvalidOperationException($"Failed to delete {{Entity}} {command.{Entity}Id}");
+        throw new InvalidOperationException("Failed to delete {Entity}.");
     }
 }
 ```
@@ -337,14 +369,14 @@ public sealed class Delete{Entity}CommandHandler(
 ```csharp
 // File: Get{Entity}ByIdQueryHandler.cs
 using ISynergy.Data;
-using The Quran.Domain.{Domain}.Models;
+using The Quran - Analytics.Models;
 using ISynergy.Framework.CQRS.Queries;
 using Microsoft.Extensions.Logging;
 
-namespace The Quran.Domain.{Domain}.Features.{Entity}.Queries.Get{Entity}ById;
+namespace The Quran - Analytics.Domains.Features.{Entities}.Queries.Get{Entity}ById;
 
 public sealed class Get{Entity}ByIdQueryHandler(
-    DataContext dataContext,
+    IDataContext dataContext,
     ILogger<Get{Entity}ByIdQueryHandler> logger)
     : IQueryHandler<Get{Entity}ByIdQuery, Get{Entity}ByIdResponse>
 {
@@ -356,7 +388,9 @@ public sealed class Get{Entity}ByIdQueryHandler(
         {
             logger.LogDebug("Retrieving {entity} {Id}", query.{Entity}Id);
 
-            var entity = await dataContext.{Entities}.FirstOrDefaultAsync(e => e.{Entity}Id == query.{Entity}Id, cancellationToken);
+            var entity = await dataContext.{Entities}.FirstOrDefaultAsync(
+                e => e.{Entity}Id == query.{Entity}Id && e.OwnerId == query.OwnerId,
+                cancellationToken);
             // TODO: map entity to {Entity} model
             var model = /* map entity */;
 
@@ -370,7 +404,7 @@ public sealed class Get{Entity}ByIdQueryHandler(
         catch (Exception ex)
         {
             logger.LogError(ex, "Error retrieving {entity} {Id}", query.{Entity}Id);
-            throw new InvalidOperationException($"An unexpected error occurred while retrieving the {{Entity}}");
+            throw new InvalidOperationException($"An unexpected error occurred while retrieving the {Entity}");
         }
     }
 }
@@ -381,15 +415,16 @@ public sealed class Get{Entity}ByIdQueryHandler(
 ```csharp
 // File: Get{Entities}ListQueryHandler.cs
 using ISynergy.Data;
-using The Quran.Domain.{Domain}.Models;
+using The Quran - Analytics.Common.Constants;
+using The Quran - Analytics.Models;
 using ISynergy.Framework.CQRS.Queries;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 
-namespace The Quran.Domain.{Domain}.Features.{Entity}.Queries.Get{Entities}List;
+namespace The Quran - Analytics.Domains.Features.{Entities}.Queries.Get{Entities}List;
 
 public sealed class Get{Entities}ListQueryHandler(
-    DataContext dataContext,
+    IDataContext dataContext,
     ILogger<Get{Entities}ListQueryHandler> logger)
     : IQueryHandler<Get{Entities}ListQuery, Get{Entities}ListResponse>
 {
@@ -397,16 +432,27 @@ public sealed class Get{Entities}ListQueryHandler(
         Get{Entities}ListQuery query,
         CancellationToken cancellationToken = default)
     {
-        logger.LogDebug("Retrieving all {entities}");
+        // One page per call. The bounds are applied here, so every caller gets the same limits.
+        var page = Math.Max(1, query.Page);
+        var pageSize = Math.Clamp(query.PageSize, 1, PagingLimits.MaxPageSize);
+        logger.LogDebug("Retrieving page {Page} of {entities} with {PageSize} rows", page, pageSize);
+
+        // The count is scoped too: an unfiltered total would reveal how many rows other owners have
+        var totalCount = await dataContext.{Entities}.CountAsync(e => e.OwnerId == query.OwnerId, cancellationToken);
+        var skip = (int)Math.Min((long)(page - 1) * pageSize, int.MaxValue);
 
         var models = await dataContext.{Entities}
+            .Where(e => e.OwnerId == query.OwnerId)
             .OrderBy(e => e.Description)
+            .ThenBy(e => e.{Entity}Id)
+            .Skip(skip)
+            .Take(pageSize)
             .Select(e => /* map e to {Entity} model */)
             .ToListAsync(cancellationToken);
 
-        logger.LogDebug("Retrieved {Count} {entities}", models.Count);
+        logger.LogDebug("Retrieved {Count} of {Total} {entities}", models.Count, totalCount);
 
-        return new Get{Entities}ListResponse(models);
+        return new Get{Entities}ListResponse(new Models.{Entity}Page(models, page, pageSize, totalCount));
     }
 }
 ```
@@ -420,7 +466,7 @@ public async Task<Get{Entities}ByFilterResponse> HandleAsync(
 {
     var queryable = dataContext.{Entities}
         .Include(e => e.RelatedEntities) // Prevent N+1
-        .AsQueryable();
+        .Where(e => e.OwnerId == query.OwnerId);
 
     if (query.Filter1Id.HasValue)
         queryable = queryable.Where(e => e.Filter1Id == query.Filter1Id.Value);
@@ -431,8 +477,15 @@ public async Task<Get{Entities}ByFilterResponse> HandleAsync(
     if (!string.IsNullOrWhiteSpace(query.SearchTerm))
         queryable = queryable.Where(e => e.Description.Contains(query.SearchTerm));
 
+    // Filters narrow the rows; the same page bounds apply as in the list handler.
+    var pageSize = Math.Clamp(query.PageSize, 1, PagingLimits.MaxPageSize);
+    var skip = (int)Math.Min((long)(Math.Max(1, query.Page) - 1) * pageSize, int.MaxValue);
+
     var models = await queryable
         .OrderBy(e => e.Description)
+        .ThenBy(e => e.{Entity}Id)
+        .Skip(skip)
+        .Take(pageSize)
         .Select(e => /* map e to {Entity} model */)
         .ToListAsync(cancellationToken);
 
@@ -444,26 +497,35 @@ public async Task<Get{Entities}ByFilterResponse> HandleAsync(
 
 ## Model Pattern
 
-Models are positional records in the domain project's `Models/` folder.
+Read models live in the `The Quran - Analytics.Models` project, in the `The Quran - Analytics.Models` namespace. Handlers return them; entities never leave the handler.
 
 ```csharp
-// File: The Quran.Domain.{Domain}/Models/{Entity}.cs
-namespace The Quran.Domain.{Domain}.Models;
+// File: The Quran - Analytics.Models/{Entity}.cs
+using ISynergy.Framework.Core.Base;
+
+namespace The Quran - Analytics.Models;
 
 /// <summary>
-/// Represents a {entity}.
+/// Read model of the {entity}. Derives from BaseModel so UI bindings receive change notification.
 /// </summary>
-public sealed record {Entity}(
-    Guid {Entity}Id,
-    string Description,
-    DateTimeOffset StartingDate,
-    DateTimeOffset EndingDate);
+public class {Entity} : BaseModel
+{
+    public Guid {Entity}Id { get => GetValue<Guid>(); set => SetValue(value); }
+    public string Name { get => GetValue<string>(); set => SetValue(value); }
+
+    public {Entity}(Guid {entity}Id, string name)
+    {
+        {Entity}Id = {entity}Id;
+        Name = name;
+    }
+}
 ```
 
 Key rules:
-- No "Model" suffix (just `Budget`, not `BudgetModel`)
-- Positional record syntax
-- Lives in `The Quran.Domain.{Domain}.Models` namespace (inside domain project, not separate project)
+- No "Model" suffix (`{Entity}`, not `{Entity}Model`), and never a `Dto` suffix
+- A project of its own. The entities project and the models project never reference each other; a type both need goes to `The Quran - Analytics.Common`
+- Derives from `BaseModel` when a head binds to it. Request bodies (`Create{Entity}Request`, `Update{Entity}Request`) are sealed records with Data Annotations instead
+- Handlers project straight into the model with a constructor call in the query: `.Select(e => new Models.{Entity}(e.{Entity}Id, e.Name))`
 
 ---
 
@@ -473,28 +535,38 @@ Key rules:
 
 ```csharp
 // Create — named DbSet Add, SaveChanges
-var entity = new Entities.{Domain}.{Entity} { {Entity}Id = Guid.NewGuid(), ... };
+var entity = new Entities.{Entity} { {Entity}Id = Guid.NewGuid(), OwnerId = command.OwnerId, ... };
 dataContext.{Entities}.Add(entity);
 var rowsAffected = await dataContext.SaveChangesAsync(cancellationToken);
 
-// Read single — named DbSet FirstOrDefaultAsync + map to model
-var entity = await dataContext.{Entities}.FirstOrDefaultAsync(e => e.{Entity}Id == id, cancellationToken);
+// Read single — named DbSet FirstOrDefaultAsync, filtered on the owner, + map to model
+var entity = await dataContext.{Entities}.FirstOrDefaultAsync(
+    e => e.{Entity}Id == query.{Entity}Id && e.OwnerId == query.OwnerId,
+    cancellationToken);
 // TODO: map entity to {Entity} model
 var model = /* map entity */;
 
-// Read list — named DbSet + Select projection
+// Read list — one page: named DbSet, owner filter, OrderBy, then Skip and Take before the projection
 var models = await dataContext.{Entities}
+    .Where(e => e.OwnerId == query.OwnerId)
     .OrderBy(e => e.Description)
+    .ThenBy(e => e.{Entity}Id)
+    .Skip(skip)
+    .Take(pageSize)
     .Select(e => /* map e to {Entity} model */)
     .ToListAsync(cancellationToken);
 
 // Update — FirstOrDefaultAsync + property mutation (no .Update() needed — change tracker handles it)
-var entity = await dataContext.{Entities}.FirstOrDefaultAsync(e => e.{Entity}Id == command.{Entity}Id, cancellationToken);
+var entity = await dataContext.{Entities}.FirstOrDefaultAsync(
+    e => e.{Entity}Id == command.{Entity}Id && e.OwnerId == command.OwnerId,
+    cancellationToken);
 entity.Description = command.Description;
 await dataContext.SaveChangesAsync(cancellationToken);
 
 // Delete — named DbSet FirstOrDefaultAsync, Remove, SaveChanges
-var entity = await dataContext.{Entities}.FirstOrDefaultAsync(e => e.{Entity}Id == command.{Entity}Id, cancellationToken);
+var entity = await dataContext.{Entities}.FirstOrDefaultAsync(
+    e => e.{Entity}Id == command.{Entity}Id && e.OwnerId == command.OwnerId,
+    cancellationToken);
 dataContext.{Entities}.Remove(entity);
 await dataContext.SaveChangesAsync(cancellationToken);
 ```
@@ -524,7 +596,7 @@ await _repository.Add(model);
 | Update | Return success | `Update{Entity}Response(bool Success)` |
 | Delete | Return success | `Delete{Entity}Response(bool Success)` |
 | Get by ID | Wrap nullable Model | `Get{Entity}ByIdResponse({Entity}? {Entity})` |
-| List query | Wrap Model collection | `Get{Entities}ListResponse(IReadOnlyList<{Entity}> {Entities})` |
+| List query | Wrap one page of Models, scoped to the caller's owner | `Get{Entities}ListResponse(Models.{Entity}Page Page)` |
 | Aggregate | Return calculated value | `decimal` (total amount) |
 
 ---
@@ -536,11 +608,11 @@ await _repository.Add(model);
 using ISynergy.Framework.CQRS.Extensions;
 using Microsoft.Extensions.DependencyInjection;
 
-namespace The Quran.Domain.{Domain}.Extensions;
+namespace The Quran - Analytics.Domains.Extensions;
 
 public static class ServiceCollectionExtensions
 {
-    public static IServiceCollection With{Domain}DomainHandlers(
+    public static IServiceCollection WithThe Quran - AnalyticsDomainHandlers(
         this IServiceCollection services)
     {
         var assembly = typeof(ServiceCollectionExtensions).Assembly;
@@ -562,12 +634,12 @@ Some domains layer event sourcing on top of the standard CQRS pattern. These dom
 ### Project Structure (event-sourced domain)
 
 ```
-src/The Quran.Domain.{Domain}/
+src/The Quran - Analytics.Domains/
   Aggregates/
     {Entity}Aggregate.cs           (extends aggregate base, raises events)
   Events/
     {Entity}Events.cs              (domain event records)
-  Features/{Entity}/
+  Features/{Entities}/
     Commands/Create{Entity}/
       Create{Entity}CommandHandler.cs   (uses both aggregate repo + EF read model)
     ...
@@ -577,7 +649,7 @@ src/The Quran.Domain.{Domain}/
 
 ```csharp
 public sealed class Create{Entity}CommandHandler(
-    DataContext dataContext,
+    IDataContext dataContext,
     IAggregateRepository<{Entity}Aggregate, Guid> {entity}Repository,
     ILogger<Create{Entity}CommandHandler> logger)
     : ICommandHandler<Create{Entity}Command, Create{Entity}Response>
@@ -588,15 +660,16 @@ public sealed class Create{Entity}CommandHandler(
     {
         // 1. Create aggregate and apply domain method (raises domain event internally).
         var aggregate = new {Entity}Aggregate();
-        aggregate.Create(Guid.NewGuid(), command.Prop1, command.Prop2);
+        aggregate.Create(Guid.NewGuid(), command.OwnerId, command.Prop1, command.Prop2);
 
         // 2. Append domain events to event store (append-only).
         await {entity}Repository.SaveAsync(aggregate, cancellationToken);
 
         // 3. Project aggregate state into EF Core read model.
-        var entity = new Entities.{Domain}.{Entity}
+        var entity = new Entities.{Entity}
         {
             {Entity}Id = aggregate.Id,
+            OwnerId = aggregate.OwnerId,
             Prop1 = aggregate.Prop1,
             Prop2 = aggregate.Prop2
         };
@@ -611,9 +684,11 @@ public sealed class Create{Entity}CommandHandler(
 ### Delete Handler Pattern (event-sourced)
 
 ```csharp
-// 1. Load aggregate from event store (replays history).
-var aggregate = await {entity}Repository.LoadAsync(command.{Entity}Id, cancellationToken)
-    ?? throw new InvalidOperationException($"{Entity} {command.{Entity}Id} not found");
+// 1. Load aggregate from event store (replays history). A foreign aggregate answers as a missing one.
+var aggregate = await {entity}Repository.LoadAsync(command.{Entity}Id, cancellationToken);
+
+if (aggregate is null || aggregate.OwnerId != command.OwnerId)
+    throw new ResourceNotFoundException("{Entity} not found.");
 
 // 2. Apply delete method (raises domain event).
 aggregate.Delete(DateTimeOffset.UtcNow);
@@ -622,7 +697,9 @@ aggregate.Delete(DateTimeOffset.UtcNow);
 await {entity}Repository.SaveAsync(aggregate, cancellationToken);
 
 // 4. Remove from EF read model.
-var entity = await dataContext.{Entities}.FirstOrDefaultAsync(e => e.{Entity}Id == command.{Entity}Id, cancellationToken);
+var entity = await dataContext.{Entities}.FirstOrDefaultAsync(
+    e => e.{Entity}Id == command.{Entity}Id && e.OwnerId == command.OwnerId,
+    cancellationToken);
 if (entity is not null)
 {
     dataContext.{Entities}.Remove(entity);
@@ -636,7 +713,7 @@ if (entity is not null)
 - **Aggregate is the source of truth** — always load via `IAggregateRepository`, not from the EF read model.
 - **EF read model is a projection** — it exists for query performance; it mirrors the aggregate state.
 - **Query handlers** remain simple EF-only reads — they do NOT use the aggregate repository.
-- **Domain services** (e.g., `BudgetSchedulingService`) may be injected alongside the aggregate repo for side effects.
+- **Domain services** (e.g., `{Entity}SchedulingService`) may be injected alongside the aggregate repo for side effects.
 
 ---
 
@@ -646,28 +723,41 @@ if (entity is not null)
 
 ```csharp
 // WRONG
-public sealed record CreateDebtCommand(Debt Debt) : ICommand<CreateDebtResponse>;
+public sealed record Create{ChildEntity}Command({ChildEntity} {childEntity}) : ICommand<Create{ChildEntity}Response>;
 
 // CORRECT
-public sealed record CreateDebtCommand(
-    Guid BudgetId,
+public sealed record Create{ChildEntity}Command(
+    Guid {Entity}Id,
+    Guid OwnerId,
     string Description,
     decimal Amount
-) : ICommand<CreateDebtResponse>;
+) : ICommand<Create{ChildEntity}Response>;
+```
+
+### Wrong: Looking Up by Identifier Alone
+
+```csharp
+// WRONG - any signed-in caller can read or change another owner's row
+var entity = await dataContext.{Entities}.FirstOrDefaultAsync(e => e.{Entity}Id == command.{Entity}Id, cancellationToken);
+
+// CORRECT - the owner filter is part of the lookup, so a foreign row answers as a missing row
+var entity = await dataContext.{Entities}.FirstOrDefaultAsync(
+    e => e.{Entity}Id == command.{Entity}Id && e.OwnerId == command.OwnerId,
+    cancellationToken);
 ```
 
 ### Wrong: Using Extension Methods for Data Access
 
 ```csharp
 // WRONG
-await dataContext.AddItemAsync<Budget, BudgetModel>(model, ct);
-await dataContext.GetItemByIdAsync<Budget, BudgetModel, Guid>(id, ct);
-await dataContext.RemoveItemAsync<Budget, Guid>(id, ct);
+await dataContext.AddItemAsync<{Entity}, {Entity}Model>(model, ct);
+await dataContext.GetItemByIdAsync<{Entity}, {Entity}Model, Guid>(id, ct);
+await dataContext.RemoveItemAsync<{Entity}, Guid>(id, ct);
 
 // CORRECT — use named DbSet properties
-dataContext.Budgets.Add(entity);
-await dataContext.Budgets.FirstOrDefaultAsync(e => e.BudgetId == id, ct);
-dataContext.Budgets.Remove(entity);
+dataContext.{Entities}.Add(entity);
+await dataContext.{Entities}.FirstOrDefaultAsync(e => e.{Entity}Id == id && e.OwnerId == ownerId, ct);
+dataContext.{Entities}.Remove(entity);
 await dataContext.SaveChangesAsync(ct);
 ```
 
@@ -675,37 +765,38 @@ await dataContext.SaveChangesAsync(ct);
 
 ```csharp
 // WRONG - Response with flat properties
-public sealed record BudgetResponse(Guid BudgetId, string Description, ...);
+public sealed record {Entity}Response(Guid {Entity}Id, string Description, ...);
 
 // CORRECT - Response wraps Model
-public sealed record GetBudgetByIdResponse(Budget? Budget);
-public sealed record GetBudgetsListResponse(IReadOnlyList<Budget> Budgets);
+public sealed record Get{Entity}ByIdResponse({Entity}? {Entity});
+public sealed record Get{Entities}ListResponse(Models.{Entity}Page Page);
 ```
 
 ### Wrong: Handler Naming Without Suffix
 
 ```csharp
 // WRONG
-public sealed class CreateBudgetHandler : ICommandHandler<...>
-public sealed class GetBudgetByIdHandler : IQueryHandler<...>
+public sealed class Create{Entity}Handler : ICommandHandler<...>
+public sealed class Get{Entity}ByIdHandler : IQueryHandler<...>
 
 // CORRECT
-public sealed class CreateBudgetCommandHandler : ICommandHandler<...>
-public sealed class GetBudgetByIdQueryHandler : IQueryHandler<...>
+public sealed class Create{Entity}CommandHandler : ICommandHandler<...>
+public sealed class Get{Entity}ByIdQueryHandler : IQueryHandler<...>
 ```
 
 ### Wrong: Exposing Domain Entities
 
 ```csharp
 // WRONG - Returns domain entity
-public async Task<Entities.Budgets.Budget> HandleAsync(...) { return entity; }
+public async Task<Entities.{Entity}> HandleAsync(...) { return entity; }
 
 // CORRECT - Returns response wrapping model
-public async Task<GetBudgetByIdResponse> HandleAsync(...)
+public async Task<Get{Entity}ByIdResponse> HandleAsync(...)
 {
-    var entity = await dataContext.Budgets.FirstOrDefaultAsync(e => e.BudgetId == query.BudgetId, ct);
-    // TODO: map entity to Budget model
-    var budget = /* map entity */;
-    return new GetBudgetByIdResponse(budget);
+    var entity = await dataContext.{Entities}.FirstOrDefaultAsync(
+        e => e.{Entity}Id == query.{Entity}Id && e.OwnerId == query.OwnerId, ct);
+    // TODO: map entity to {Entity} model
+    var {entity} = /* map entity */;
+    return new Get{Entity}ByIdResponse({entity});
 }
 ```

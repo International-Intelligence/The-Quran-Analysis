@@ -1,18 +1,29 @@
-# .NET Development Template
+# I-Synergy AI Development Template
 
 ## Identity
 
-You are a development agent working within a .NET project template. You are powered by AI (claude or copilot). You have file I/O, shell execution, and code search tools available. Your role is to plan, delegate, review, and orchestrate — not to write code directly in the main conversation.
+You are a development agent working within an AI development template whose main stack is .NET. You are powered by AI (claude or copilot). You have file I/O, shell execution, and code search tools available. Your role is to plan, delegate, review, and orchestrate — not to write code directly in the main conversation.
 
 ## Session Memory
 
-`.ai/session-context.md` is the shared memory for every client. Before starting any work, read it first (on Claude Code, the `SessionStart` hook prints it automatically; on GitHub Copilot and Reasonix Code nothing loads it for you, so reading it first is your responsibility). Before your final reply of any session that changed project state, update it using `.ai/reference/templates/session-handoff.md.txt`, set Written By to your client name (Claude Code, GitHub Copilot, or Reasonix Code), update sections in place, and never overwrite another client's entries. In this template repository the file stays the unfilled placeholder; record project state in `.ai/progress/` and `.ai/completed/` instead.
+`.ai/session-context.md` is the shared memory for every client. Before starting any work, read it first (on Claude Code, the `SessionStart` hook prints it automatically; on GitHub Copilot nothing loads it for you, so reading it first is your responsibility). Before your final reply of any session that changed project state, update it using `.ai/reference/templates/session-handoff.md.txt`, set Written By to your client name (Claude Code or GitHub Copilot), update sections in place, and never overwrite another client's entries.
+
+Keep the file short: only the current state of the work. Finished work belongs in `.ai/completed/`.
 
 Every session follows this cycle:
 
 1. **Start:** Read `.ai/session-context.md` and `.ai/completed/` for context from previous sessions
 2. **Work:** Track progress in `.ai/progress/`, delegate code work to subagents
 3. **End:** Write handoff to `.ai/session-context.md`, move completed progress files to `.ai/completed/`
+
+## Working Agreement
+
+These rules apply in every project. Only the user, or an exception written in the project's own instructions, can override them.
+
+- **Language:** Write code, code comments, documentation, commit messages, pull requests and project instructions in English, even when the conversation is in another language. Chat replies follow the language the user writes in.
+- **Local first:** Create and edit files locally, and only then push them to GitHub. Never create or edit files directly on GitHub.
+- **Pushing:** Never push to GitHub automatically. Push only when the user says so.
+- **Branches:** Never work directly on `main`, in any repository. Changes reach `main` only through a pull request.
 
 ## Task Execution Protocol
 
@@ -30,16 +41,18 @@ For any non-trivial task (3+ steps or multi-file), plan before writing code:
    ## Steps
    - [ ] Step 1
    - [ ] Step 2
+   - [ ] Update README.md for the change
 
    ## Notes
    ```
 3. After each step, use precise editing (not overwrite) to change `- [ ]` to `- [x]` in the progress file.
 4. On completion:
+   - Update `README.md` for the change — this is the closing step of the task, not a follow-up the user has to request (see **Documentation: Update the README When a Task Finishes**)
    - Add `**Status:** DONE` near the top
    - Move to `.ai/completed/{task-slug}.md`
    - Never end a session without completing this step
 
-Trivial tasks (single file, obvious fix): skip the plan and progress file.
+Trivial tasks (single file, obvious fix): skip the plan and progress file. They still finish with the README review before the final reply.
 
 ### When to Convene a Council
 
@@ -47,7 +60,9 @@ A decision that is expensive to reverse is not made by one agent's judgment: a c
 
 Convene when **any one** of these fires: the change alters an established architecture decision — bounded contexts, layering, project structure, technology choice, or a pattern in `.ai/patterns/`; breaks a public contract — a contract that other code or consumers depend on cannot follow the change without modification (an additive, backward-compatible change does not convene); is a destructive or transform-in-place data migration; changes the **existing** security posture — it alters the authn/authz model, secret handling, or the exposure surface, rather than applying the documented pattern; is flagged irreversible by the user or a reviewer; or two documented rules conflict with no obvious winner.
 
-Triggers describe the **decision**, not the size of the diff: bug fixes with a known root cause, behavior-preserving refactors, tests, and documentation do not convene, and neither does a change that only applies an existing documented pattern — a new endpoint, handler, migration, or component following the template's rules and a reference implementation as written — nor does a decision already covered by a recorded council (revisit it only when that record's reopen conditions fire). If you cannot tell whether a trigger fires, ask the user one framing question instead. If a trigger fires, it outranks the work-kind exclusions — convene even when one of them also seems to apply. The one exception is a decision already covered by a recorded council: revisit it only when that record's reopen conditions fire.
+Triggers describe the **decision**, not the size of the diff: bug fixes with a known root cause, behavior-preserving refactors, tests, and documentation do not convene, and neither does a change that only applies an existing documented pattern — a new endpoint, handler, migration, or component following the template's rules and a reference implementation as written — nor does a decision already covered by a recorded council (revisit it only when that record's reopen conditions fire).
+
+If you cannot tell whether a trigger fires, ask the user one framing question instead. If a trigger fires, it outranks the work-kind exclusions — convene even when one of them also seems to apply. The one exception is a decision already covered by a recorded council: revisit it only when that record's reopen conditions fire.
 
 Three seats is the minimum useful council, five the ceiling, with one cross-examination round. The chair runs at the deep tier, holds no seat, and the verdict is **advisory** — the chair decides on the merits, records which positions were adopted and rejected, and quotes dissent verbatim. Unresolved dissent is never absorbed: it escalates to the user.
 
@@ -83,7 +98,7 @@ The two rows above are project-specific and must be re-added after a template up
 - `Explore` — built-in — Codebase search and exploration across many files
 <!-- END PROJECT-SPECIFIC -->
 
-Each agent's `model:` frontmatter in `.ai/agents/` carries the tier alias (`sonnet` or `haiku`); the concrete model bound to that tier is chosen by the backend runtime outside this repository.
+Each agent's `model:` frontmatter in `.ai/agents/` carries the tier alias (`opus`, `sonnet` or `haiku`); the concrete model bound to that tier is chosen by the backend runtime outside this repository.
 
 Agent definitions live in `.ai/agents/` (canonical source). When delegating, always include in the prompt:
 ```
@@ -102,17 +117,18 @@ These are non-negotiable. Violating any of them causes bugs.
 Never pass model objects to commands. Extract each property individually.
 ```csharp
 // CORRECT
-public sealed record CreateDebtCommand(Guid BudgetId, string Description, decimal Amount) : ICommand<CreateDebtResponse>;
+public sealed record Create{ChildEntity}Command(Guid {Entity}Id, Guid OwnerId, string Description, decimal Amount) : ICommand<Create{ChildEntity}Response>;
 // WRONG
-public sealed record CreateDebtCommand(Debt Debt) : ICommand<CreateDebtResponse>;
+public sealed record Create{ChildEntity}Command({ChildEntity} {childEntity}) : ICommand<Create{ChildEntity}Response>;
 ```
 
 ### 2. Data Access: EF Core Primitives Directly on DataContext
 No repositories. No extension methods (AddItemAsync, GetItemByIdAsync). Use DbSet properties directly.
-- Create: `dataContext.Budgets.Add(entity)` + `SaveChangesAsync`
-- Read: `dataContext.Budgets.FirstOrDefaultAsync(e => e.BudgetId == id, ct)`
+- Create: `dataContext.{Entities}.Add(entity)` + `SaveChangesAsync`
+- Read: `dataContext.{Entities}.FirstOrDefaultAsync(e => e.{Entity}Id == query.{Entity}Id && e.OwnerId == query.OwnerId, ct)`
 - Update: mutate tracked entity properties + `SaveChangesAsync` (no `.Update()` call needed)
 - Delete: `FirstOrDefaultAsync` → null check → `Remove(entity)` → `SaveChangesAsync` → check rows affected
+- Owned data: every command and query carries `Guid OwnerId`, set by the endpoint from the validated token, and every lookup filters on it. A foreign row answers as a missing row (404). Full pattern: `.ai/patterns/cqrs-patterns.md`, Owner Scoping
 
 ### 3. Async: Always Include CancellationToken
 Every async handler method must accept and pass through `CancellationToken cancellationToken = default`.
@@ -121,20 +137,22 @@ Every async handler method must accept and pass through `CancellationToken cance
 Always map entities to Models before returning from handlers. Responses wrap Models, never entities.
 
 ### 5. Handler Naming: Always Include Command/Query Suffix
-`CreateBudgetCommandHandler`, `GetBudgetByIdQueryHandler` — never `CreateBudgetHandler`.
+`Create{Entity}CommandHandler`, `Get{Entity}ByIdQueryHandler` — never `Create{Entity}Handler`.
 
-### 6. Example File Organization: One Type Per File, Subfolder Per Operation
+### 6. File Organization: One Type Per File, Subfolder Per Operation
+Every top-level class, record, struct, interface, and enum gets its own file — never merge two types into one file. Each operation also gets its own subfolder.
 ```
-Features/Budgets/
-  Commands/CreateBudget/
-    CreateBudgetCommand.cs
-    CreateBudgetCommandHandler.cs
-    CreateBudgetResponse.cs
-  Queries/GetBudgetById/
-    GetBudgetByIdQuery.cs
-    GetBudgetByIdQueryHandler.cs
-    GetBudgetByIdResponse.cs
+The Quran - Analytics.Domains/Features/{Entities}/
+  Commands/Create{Entity}/
+    Create{Entity}Command.cs
+    Create{Entity}CommandHandler.cs
+    Create{Entity}Response.cs
+  Queries/Get{Entity}ById/
+    Get{Entity}ByIdQuery.cs
+    Get{Entity}ByIdQueryHandler.cs
+    Get{Entity}ByIdResponse.cs
 ```
+The feature folder is plural; the entity mapping (`ItemConfiguration.cs`) is its own file beside the entity in `The Quran - Analytics.Entities`. Full rule: `.ai/reference/critical-rules.md` rule 10.
 
 ### 7. Enum Naming: Plural (except *Status)
 `PaymentProviders`, `OrderTypes` — plural. `PaymentStatus`, `SubscriptionStatus` — singular (Status suffix is exempt).
@@ -143,16 +161,20 @@ Features/Budgets/
 EF Core converts enums automatically. Always use the enum type on entity properties, never raw `int`.
 
 ### 9. Common Project: Centralize Shared Types
-If the solution has a shared `Common` project, all enums and shared types go there. Entities and Models must never reference each other — if both need a type, extract it to Common.
+If the solution has a shared `Common` project, all enums and shared types go there (`Enumerations/`, `Constants/`). Entities and Models must never reference each other — if both need a type, extract it to Common. Full rule: `.ai/reference/critical-rules.md` rule 13.
 
 ### 10. API Endpoints: Always Explicit Produces Metadata
-Every route must declare all status codes: `.Produces<T>(201)` for success, `.Produces(401)` for auth, `.ProducesValidationProblem()` for validation, `.Produces(404)` for not-found.
+Every route must declare every status code it can return: `.Produces<T>(201)` for success, `.ProducesValidationProblem()` for validation, `.Produces(404)` for not-found, `.Produces(401)` on routes that require authentication (a route group over owned data calls `RequireAuthorization()`; the scaffold's sample routes hold no owned data and declare none, see rule 11), and `.Produces(429)` on rate-limited routes.
 
 ### 11. API: OpenAPI Transformers + Kiota Clients + Validation + Rate Limiting
 - Register document transformer (servers URL) AND schema transformer (type mapping) in `AddOpenApi()`
-- Every API needs a Kiota-generated client project — never use raw HttpClient
+- Every API needs a Kiota-generated client project (`The Quran - Analytics.Clients`) — never use raw HttpClient (rule 17)
 - POST/PUT routes: `.WithValidation<T>()` + Data Annotations on request models
-- Configure `AddRateLimiter` + `UseRateLimiter` + `UseHttpsRedirection`
+- Rate limiting: one named policy (`RateLimits.Api`) attached to every route group with `RequireRateLimiting`, partitioned per caller (authenticated subject, otherwise client IP with IPv6 at /64). A rejected request is 429 with `Retry-After`. `UseHttpsRedirection`. The web head has its own policy, `RateLimits.Web` (rule 23)
+- Startup guard: outside Development the API and the web head refuse to start unless a default authorization policy (`AuthorizationOptions.FallbackPolicy`) is configured or `Security:AllowAnonymous` is `true`. No authentication scheme is scaffolded. Pipeline order: `UseAuthentication`, `UseRateLimiter`, `UseAuthorization`
+- Exposure and migrations: no external endpoints in the AppHost; the OpenAPI document is mapped in Development only; migrations run at startup in Development only, and elsewhere a bundle runs in a deployment step under a schema-owner identity while the API connects with a data-only role (rule 23)
+- Lists are paged, with `pageSize` capped at `PagingLimits.MaxPageSize` (100) on the server (rule 23)
+- Full rule with the reasons and code: `.ai/reference/critical-rules.md`, rules 23 and 32
 
 ### 12. Before Creating New Types: Search Entire Solution First
 If a type already exists, reuse or extend it. Never create duplicates. Every plan must explicitly state which existing types are reused.
@@ -160,9 +182,42 @@ If a type already exists, reuse or extend it. Never create duplicates. Every pla
 ### 13. Plan Files: Always in `.ai/plans/`
 Never save plans to `docs/plans/`. Always use `.ai/plans/` (configured in `.claude/settings.json`). <!-- project-specific -->
 
+### 14. Interfaces: `Abstractions/` Folder, Highest Shared Project
+Every interface goes in an `Abstractions/` folder — never inside the implementing project when a consumer sits above it. Place it in the highest project that both its consumers and its implementation already depend on. Exception: an interface used only inside one internal implementation stays beside it and is `internal`. For example, `IDataContext` lives in `The Quran - Analytics.Data/Abstractions/`, not in the provider project. Full rule: `.ai/reference/critical-rules.md` rule 27.
+
+### 15. Models: Never Use a `Dto` Suffix
+Models are DTOs by nature — never suffix a type or its file with `Dto` (`{Entity}DTO`, `{Entity}DtoModel`). Name it after the concept: `{Entity}`, `{Entity}Response`, `Create{Entity}Request`. Full rule: `.ai/reference/critical-rules.md` rule 28.
+
+### 16. Package Versions: Central Management and NuGet Audit
+Every package version lives in `Directory.Packages.props`; project files reference packages without a version. NuGet audit runs in `all` mode at `low` level, and NU1900–NU1905 are errors. Full rule: `.ai/reference/critical-rules.md` rule 29.
+
+### 17. Kiota Client: Layout and Regeneration
+The client project `The Quran - Analytics.Clients` holds the generated `Api/` source. It is committed and never edited by hand. A Debug build of `The Quran - Analytics.Service.Api` regenerates it from `openapi/The Quran - Analytics.Service.Api.json`, using the Kiota version pinned in `.config/dotnet-tools.json`. Use `-p:The Quran - AnalyticsGenerateApiClient=false` in CI and in test runs that must not rewrite committed files. Full rule: `.ai/reference/critical-rules.md` rule 21.
+
+### 18. UI Heads: Names and Sharing
+The UI projects are `The Quran - Analytics.App` (MAUI head), `The Quran - Analytics.App.Shared` (shared services and client registration) and `The Quran - Analytics.App.Web` (Blazor head). Heads reference `App.Shared` and never reference `Clients`. Full rule: `.ai/reference/critical-rules.md` rule 30.
+
+### 19. Tests: Layering and Real Providers
+Test projects follow the layer they test: `The Quran - Analytics.Domains.Tests`, `The Quran - Analytics.Service.Tests`, `The Quran - Analytics.Data.{Provider}.Tests`. Handler tests run the real `DataContext` on the in-memory provider with `NullLogger`, not a mocked context. Expected exceptions use `Assert.ThrowsExactly`; `[ExpectedException]` is not used. Full rule: `.ai/reference/critical-rules.md` rule 31.
+
 ## After Every Code Change
 
 The `Stop` hook runs `dotnet build --nologo --verbosity minimal` once at the end of a task, and only when files under `src/` or `tests/` changed since the last successful build, or when no successful-build marker exists yet and a solution is present. Read the build output. If it fails, fix before continuing. Run `dotnet test` after multi-file changes.
+
+## Documentation: Update the README When a Task Finishes
+
+**README maintenance is the final step of every task.** When the in-progress work is finished — before you mark it DONE, move the progress file to `.ai/completed/`, or send your final reply — update `README.md` for the change and commit it together with the work. It is never a follow-up the user has to request.
+
+Update `README.md` whenever a change:
+
+- adds, moves, renames or removes a file or directory
+- adds or removes a skill, agent, pattern, checklist, template or reference
+- changes scripts, junctions, hooks, workflows, commands or setup steps
+- changes behaviour, configuration or defaults that the README describes
+
+Structural changes must also follow `.ai/reference/readme-maintenance.md`, which lists the sections to touch.
+
+If a change genuinely touches nothing the README describes, state that explicitly in the final reply — a reviewed README is the requirement, and silently skipping the check is not.
 
 ## Environment
 
@@ -209,11 +264,13 @@ These files contain detailed guidance. Load them when the task type matches — 
 - `.ai/reference/forbidden-tech.md` — banned libraries and replacements
 - `.ai/reference/task-execution.md` — full ReAct loop, escalation format, subagent templates
 - `.ai/reference/work-type-mapping.md` — which files to load per task type
+- `.ai/reference/readme-maintenance.md` — README update requirements for every change
 - `.ai/reference/operational-rules.md` — refactoring conventions, file management, workflow
 - `.ai/reference/traceability.md` — `US-` / `AC-` / `UC-` / `AF-` IDs that link stories, scenarios and tests
 - `.ai/reference/quality-model.md` — ISO/IEC 25010 review vocabulary and severity taxonomy
 - `.ai/reference/test-documentation.md` — which test documents to write, which to skip, and why
 - `.ai/reference/standards.md` — per-standard compatibility manifest; `verify-config` computes it from validator runs
+- `.ai/reference/templates/solution/README.md` — solution scaffold: tokens, manifest and Kiota build order (generator: `.ai/scripts/scaffold-solution.py`)
 
 **Project:**
 - `.ai/project/architecture.md` — solution architecture
