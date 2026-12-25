@@ -97,7 +97,7 @@ Attribution vocabulary and severity taxonomy: `.ai/reference/quality-model.md` (
 - [ ] Unit tests for all handlers (MSTest)
 - [ ] Gherkin scenarios for complex flows (Reqnroll)
 - [ ] Integration tests for endpoints
-- [ ] Mocks used appropriately (Moq)
+- [ ] Real providers used; a mock (Moq) only for a narrow external seam, never for `DataContext`
 - [ ] Tests are idempotent
 - [ ] Descriptive test names
 
